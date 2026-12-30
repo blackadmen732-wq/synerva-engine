@@ -1,0 +1,51 @@
+{
+  "character": {
+    "character_name": "Mila",
+    "skin_vertices": 5965,
+    "layers": [
+      "01_Skeleton",
+      "02_Muscles",
+      "03_Connective_Tissue",
+      "04_Fat_Compartments",
+      "05_Skin",
+      "06_Eyes",
+      "07_Mouth_Oral",
+      "08_Respiratory"
+    ],
+    "muscle_mesh_count": 37,
+    "saved_blend": "assets/synerva_reference_mila.blend",
+    "key_light_name": "Synerva_Key_Light",
+    "larynx_name": "Synerva_Larynx_Hyoid"
+  },
+  "bake_summary": {
+    "character": "Mila",
+    "warp_device": "cpu",
+    "frames": 300,
+    "fps": 10,
+    "duration_s": 30.0,
+    "physics_hz": 240,
+    "skin_vertices": 5965,
+    "skin_edges": 17761,
+    "max_eyeball_penetration_mm": 0.0,
+    "max_lip_penetration_mm": 0.0,
+    "max_dermal_strain": 1.0
+  },
+  "hero_stills": [
+    "renders/hero_stills/act1_00_05s_resting.png",
+    "renders/hero_stills/act2_05_10s_dialogue.png",
+    "renders/hero_stills/act3_10_15s_head_rotation.png",
+    "renders/hero_stills/act4_15_20s_smile_speaking.png",
+    "renders/hero_stills/act5_20_25s_sun_squint_brow.png",
+    "renders/hero_stills/act6_25_30s_closeup_xray.png"
+  ],
+  "overview_sheet": "renders/synerva_6act_overview.png",
+  "video_mp4": {
+    "path": "renders/synerva_30s_demo.mp4",
+    "codec": "h264",
+    "resolution": "960x540",
+    "fps": 24,
+    "nb_frames": 716,
+    "duration_s": 29.83,
+    "size_bytes": 5888000
+  }
+}

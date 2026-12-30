@@ -460,7 +460,7 @@ class FacialAnatomyAtlas:
         """Projects full 52-muscle NFD state down to 52 ARKit weights for compatibility."""
         idx = self.index
         m = lambda name: float(muscles[idx[name]])
-        clamp = lambda v: float(np.clip(v, 0.0, 1.0))
+        clamp = lambda v: 0.0 if v < 0.0 else (1.0 if v > 1.0 else float(v))
 
         jaw_open = clamp(jaw_open_deg / 30.0)
         pucker = clamp(0.25 * (m("orbicularis_oris_upper_L") + m("orbicularis_oris_upper_R")

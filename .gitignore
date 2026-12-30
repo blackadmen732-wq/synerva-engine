@@ -9,6 +9,13 @@ __pycache__/
 dist/
 build/
 
+# Blender backup files & large regenerable physics caches / raw frames
+*.blend1
+*.blend2
+assets/synerva_30s_baked.blend
+renders/frames_30s/
+renders/synerva_warp_cache.npz
+
 # Generated multi-megabyte cinema bakes (regenerate via scripts/export_demo_bakes.py)
 director_shot_*.json
 

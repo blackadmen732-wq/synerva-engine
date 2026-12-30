@@ -592,6 +592,86 @@ def test_cinematic_director_3_modes_and_offline_cinema_pipeline():
     assert any(abs(v["head_yaw_deg_per_s"]) > 10.0 for v in offline_res.motion_blur_shutter_vel)
 
 
+def test_nvidia_warp_volumetric_3d_soft_tissue_solver():
+    from mercelo_face import BlinkBehavior, CharacterMeshLandmarks, SynervaWarpVolumetricSolver
+
+    # Build a synthetic 3D facial grid patch spanning eyes, lips, cheeks & brow (cm units)
+    xs = np.linspace(-6.0, 6.0, 15, dtype=np.float32)
+    zs = np.linspace(6.0, 22.0, 17, dtype=np.float32)
+    verts = []
+    nrms = []
+    for z in zs:
+        for x in xs:
+            y = -9.0 + 0.12 * (x * x) + 0.03 * ((z - 14.0) ** 2)
+            verts.append([x, y, z])
+            nrms.append([0.0, -1.0, 0.0])
+    verts_np = np.array(verts, dtype=np.float32)
+    nrms_np = np.array(nrms, dtype=np.float32)
+    edges = []
+    nx, nz = len(xs), len(zs)
+    for j in range(nz):
+        for i in range(nx):
+            idx = j * nx + i
+            if i + 1 < nx:
+                edges.append([idx, idx + 1])
+            if j + 1 < nz:
+                edges.append([idx, idx + nx])
+    edges_np = np.array(edges, dtype=np.int32)
+
+    solver = SynervaWarpVolumetricSolver(verts_np, nrms_np, edges_np, CharacterMeshLandmarks())
+    eng = MerceloNFDEngine(tier=QualityTier.CINEMATIC)
+    for k in range(6):
+        f = eng.step(
+            t=k / 60.0,
+            dt_s=1.0 / 60.0,
+            intent=ConversationalIntent(state=CognitiveState.AMUSED, valence=0.85, arousal=0.7),
+            override_head_yaw_deg=18.0,
+            blink_behavior=BlinkBehavior.SQUINT,
+            blink_behavior_intensity=0.75,
+        )
+        pos, strain, tel = solver.step_from_facial_frame(f, dt_s=1.0 / 60.0, physics_hz=240, xpbd_iters=2)
+
+    assert pos.shape == verts_np.shape
+    assert strain.shape == (verts_np.shape[0],)
+    assert tel.max_eyeball_penetration_mm == 0.0
+    assert tel.max_lip_penetration_mm == 0.0
+    assert tel.max_vertex_disp_mm > 5.0
+    assert tel.max_dermal_strain > 0.01
+
+
+def test_phase5_full_body_coupling_balance_and_locomotion():
+    from mercelo_face import FullBodyCouplingEngine
+
+    fb = FullBodyCouplingEngine()
+    f_rest = fb.step(t=0.5, dt_s=1.0 / 60.0, head_yaw_deg=35.0, breath_phase=0.6, speech_emphasis=0.7, locomotion_speed_m_s=0.0, grasp_strength_R=0.8)
+    assert f_rest.thoracic_t1_t12_yaw_deg > 4.0
+    assert f_rest.right_hand.is_contacting_object is True
+    assert len(f_rest.right_hand.finger_curl) == 5
+    assert f_rest.balance_stability_margin > 0.7
+
+    # Walking locomotion advances gait cycle & hip/knee kinematics
+    for i in range(30):
+        f_walk = fb.step(t=1.0 + i / 60.0, dt_s=1.0 / 60.0, locomotion_speed_m_s=1.2)
+    assert f_walk.gait_phase > 0.0
+    assert max(abs(f_walk.left_hip_flex_deg), abs(f_walk.right_hip_flex_deg)) > 5.0
+
+
+def test_blender_30s_demo_choreography_all_6_acts():
+    from blender_addon.synerva_blender.warp_baker import sample_30s_cinematic_demo_cue
+
+    acts_seen = set()
+    for ts in (1.5, 7.0, 12.5, 17.5, 23.0, 28.5):
+        cue = sample_30s_cinematic_demo_cue(ts)
+        acts_seen.add(cue.act_index)
+    assert acts_seen == {1, 2, 3, 4, 5, 6}
+    # Act 3 turns head > 20 deg, Act 5 activates sunlight glare & left brow override, Act 6 sweeps X-ray cutaway
+    assert sample_30s_cinematic_demo_cue(12.5).head_yaw_deg > 20.0
+    c5 = sample_30s_cinematic_demo_cue(23.2)
+    assert c5.sunlight_glare > 0.5 and c5.manual_overrides is not None and c5.manual_overrides["frontalis_lateral_L"] > 0.5
+    assert sample_30s_cinematic_demo_cue(28.5).xray_cut_x < 1.0
+
+
+
 
 
 

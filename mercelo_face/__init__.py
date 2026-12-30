@@ -141,6 +141,11 @@ from .cinema_director import (
     SpeechTrackClip,
     build_example_director_scene,
 )
+from .full_body import (
+    FullBodyCouplingEngine,
+    FullBodyNeuromusculoskeletalFrame,
+    HandArticulationState,
+)
 from .ocular_anatomy import (
     BlinkBehavior,
     CompleteOcularAnatomyController,
@@ -149,6 +154,11 @@ from .ocular_anatomy import (
     GazeTarget,
 )
 from .stress_suite import run_10_scenario_continuous_stress_suite
+from .warp_physics import (
+    CharacterMeshLandmarks,
+    SynervaWarpVolumetricSolver,
+    WarpStepTelemetry,
+)
 
 __all__ = [
     "ARKIT_52_NAMES",
@@ -168,6 +178,7 @@ __all__ = [
     "CalibratedRegionMaterial",
     "CervicalSpineState",
     "CharacterAssetProfile",
+    "CharacterMeshLandmarks",
     "CharacterPersonality",
     "CharacterRegistry",
     "CinematicBakeResult",
@@ -198,9 +209,12 @@ __all__ = [
     "FacialAnatomyAtlas",
     "FacialFrame",
     "FacialProportions",
+    "FullBodyCouplingEngine",
+    "FullBodyNeuromusculoskeletalFrame",
     "FullUpperBodyFrame",
     "GazeTarget",
     "GazeTrackClip",
+    "HandArticulationState",
     "HeadNeckTrackClip",
     "HydrostatTongueTelemetry",
     "InternalSpeechAnatomySolver",
@@ -245,11 +259,13 @@ __all__ = [
     "SpeechIntensity",
     "SpeechTrackClip",
     "StreamingAudioAccumulator",
+    "SynervaWarpVolumetricSolver",
     "TISSUE_CONSTITUTIVE_MODELS",
     "TactileSensoryFrame",
     "TissueMaterialParams",
     "TongueState",
     "UpperBodyAndRespiratoryState",
+    "WarpStepTelemetry",
     "build_example_director_scene",
     "distill_research_physics_to_mobile",
     "elevenlabs_alignment_to_phonemes",

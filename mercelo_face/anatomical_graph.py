@@ -221,76 +221,83 @@ class AnatomicalConnectionGraph:
         `ear_mobility_gain` in [0.0, 1.0] keeps ear movement subtle and
         character-dependent (default 0.20 -> ~0.1–0.9 mm natural displacement).
         """
-        g = lambda k: float(np.clip(muscle_activations.get(k, 0.0), 0.0, 1.0))
+        def _c(v: float, lo: float = 0.0, hi: float = 1.0) -> float:
+            return lo if v < lo else (hi if v > hi else float(v))
+
+        g = lambda k: _c(muscle_activations.get(k, 0.0))
 
         # Seed active inputs from primary 52-muscle runtime state
         active: Dict[str, float] = {nid: 0.0 for nid in self.nodes}
         passive: Dict[str, float] = {nid: 0.0 for nid in self.nodes}
 
         for s in ("L", "R"):
-            active[f"orbicularis_oculi_{s}"] = float(np.clip(
-                0.70 * g(f"orbicularis_oculi_orbital_{s}") + 0.45 * g(f"orbicularis_oculi_palpebral_{s}"), 0.0, 1.0
-            ))
+            active[f"orbicularis_oculi_{s}"] = _c(
+                0.70 * g(f"orbicularis_oculi_orbital_{s}") + 0.45 * g(f"orbicularis_oculi_palpebral_{s}")
+            )
             active[f"corrugator_{s}"] = g(f"corrugator_supercilii_{s}")
-            active[f"frontalis_{s}"] = float(np.clip(0.55 * g(f"frontalis_medial_{s}") + 0.45 * g(f"frontalis_lateral_{s}"), 0.0, 1.0))
-            active[f"zygomaticus_cheek_{s}"] = float(np.clip(0.75 * g(f"zygomaticus_major_{s}") + 0.35 * g(f"zygomaticus_minor_{s}"), 0.0, 1.0))
+            active[f"frontalis_{s}"] = _c(0.55 * g(f"frontalis_medial_{s}") + 0.45 * g(f"frontalis_lateral_{s}"))
+            active[f"zygomaticus_cheek_{s}"] = _c(0.75 * g(f"zygomaticus_major_{s}") + 0.35 * g(f"zygomaticus_minor_{s}"))
             active[f"temporalis_{s}"] = g("temporalis_clench")
         active["procerus_nose_bridge"] = g("procerus")
 
         # Optional voluntary ear muscle control (rare, character-dependent)
-        active["posterior_auricular_L"] = float(np.clip(voluntary_ear_wiggle[0], 0.0, 1.0))
-        active["posterior_auricular_R"] = float(np.clip(voluntary_ear_wiggle[1], 0.0, 1.0))
+        active["posterior_auricular_L"] = _c(voluntary_ear_wiggle[0])
+        active["posterior_auricular_R"] = _c(voluntary_ear_wiggle[1])
 
         # Two propagation hops so cascades reach eye -> temple fascia -> galea -> ear cartilage
         for _ in range(2):
             next_active = active.copy()
             next_passive = passive.copy()
             for e in self.edges:
-                src_total = float(np.clip(active[e.source] + passive[e.source], 0.0, 1.0))
+                s_val = active[e.source] + passive[e.source]
+                src_total = 0.0 if s_val < 0.0 else (1.0 if s_val > 1.0 else s_val)
                 if src_total <= 1e-6:
                     continue
                 if e.mechanism == EdgeMechanism.ACTIVE_NEURAL_SYNERGY:
                     # Only active motor signals drive neural synergy
                     contrib = active[e.source] * e.weight
-                    next_active[e.target] = float(np.clip(max(next_active[e.target], contrib), 0.0, 1.0))
+                    t_val = next_active[e.target]
+                    if contrib > t_val:
+                        next_active[e.target] = 1.0 if contrib > 1.0 else contrib
                 elif e.mechanism in (EdgeMechanism.PASSIVE_TISSUE_FORCE, EdgeMechanism.CARTILAGE_ANCHOR):
                     contrib = src_total * e.weight
-                    next_passive[e.target] = float(np.clip(1.0 - (1.0 - next_passive[e.target]) * (1.0 - contrib), 0.0, 1.0))
+                    p_val = 1.0 - (1.0 - next_passive[e.target]) * (1.0 - contrib)
+                    next_passive[e.target] = 0.0 if p_val < 0.0 else (1.0 if p_val > 1.0 else p_val)
                 elif e.mechanism == EdgeMechanism.ANTAGONISM_RESISTANCE:
-                    damp = max(0.25, 1.0 - 0.5 * active[e.source] * e.weight)
-                    next_active[e.target] *= damp
+                    damp = 1.0 - 0.5 * active[e.source] * e.weight
+                    next_active[e.target] *= 0.25 if damp < 0.25 else damp
             active = next_active
             passive = next_passive
 
         # Scale auricular output by character-specific ear mobility so it stays realistic & subtle
-        mob = float(np.clip(ear_mobility_gain, 0.02, 1.0))
+        mob = _c(ear_mobility_gain, 0.02, 1.0)
 
         def _ear_disp_mm(side: str) -> Tuple[Tuple[float, float], float]:
-            ant = float(np.clip((active[f"anterior_auricular_{side}"] + passive[f"anterior_auricular_{side}"]) * mob, 0.0, 1.0))
-            sup = float(np.clip((active[f"superior_auricular_{side}"] + passive[f"superior_auricular_{side}"]) * mob, 0.0, 1.0))
-            post = float(np.clip((active[f"posterior_auricular_{side}"] + passive[f"posterior_auricular_{side}"]) * mob, 0.0, 1.0))
-            cart_passive = float(np.clip(passive[f"auricular_cartilage_{side}"] * mob, 0.0, 1.0))
+            ant = _c((active[f"anterior_auricular_{side}"] + passive[f"anterior_auricular_{side}"]) * mob)
+            sup = _c((active[f"superior_auricular_{side}"] + passive[f"superior_auricular_{side}"]) * mob)
+            post = _c((active[f"posterior_auricular_{side}"] + passive[f"posterior_auricular_{side}"]) * mob)
+            cart_passive = _c(passive[f"auricular_cartilage_{side}"] * mob)
             # Realistic human ear micro-shift: <= ~1.8 mm even at high expression intensity
-            ap_mm = float(np.clip((ant - post) * 1.6 + 0.45 * cart_passive, -1.8, 1.8))
-            si_mm = float(np.clip((sup * 1.8) + 0.35 * cart_passive, -1.2, 2.0))
-            flex = float(np.clip(0.5 * cart_passive + 0.5 * max(ant, sup, post), 0.0, 1.0))
+            ap_mm = _c((ant - post) * 1.6 + 0.45 * cart_passive, -1.8, 1.8)
+            si_mm = _c((sup * 1.8) + 0.35 * cart_passive, -1.2, 2.0)
+            flex = _c(0.5 * cart_passive + 0.5 * max(ant, sup, post))
             return (ap_mm, si_mm), flex
 
         disp_L, flex_L = _ear_disp_mm("L")
         disp_R, flex_R = _ear_disp_mm("R")
 
         return EarScalpCouplingState(
-            anterior_auricular_L=float(np.clip((active["anterior_auricular_L"] + passive["anterior_auricular_L"]) * mob, 0.0, 1.0)),
-            anterior_auricular_R=float(np.clip((active["anterior_auricular_R"] + passive["anterior_auricular_R"]) * mob, 0.0, 1.0)),
-            superior_auricular_L=float(np.clip((active["superior_auricular_L"] + passive["superior_auricular_L"]) * mob, 0.0, 1.0)),
-            superior_auricular_R=float(np.clip((active["superior_auricular_R"] + passive["superior_auricular_R"]) * mob, 0.0, 1.0)),
-            posterior_auricular_L=float(np.clip((active["posterior_auricular_L"] + passive["posterior_auricular_L"]) * mob, 0.0, 1.0)),
-            posterior_auricular_R=float(np.clip((active["posterior_auricular_R"] + passive["posterior_auricular_R"]) * mob, 0.0, 1.0)),
-            occipitalis_L=float(np.clip(active["occipitalis_L"] + 0.3 * passive["occipitalis_L"], 0.0, 1.0)),
-            occipitalis_R=float(np.clip(active["occipitalis_R"] + 0.3 * passive["occipitalis_R"], 0.0, 1.0)),
-            epicranial_aponeurosis_tension=float(np.clip(passive["epicranial_aponeurosis"], 0.0, 1.0)),
-            temple_fascia_tension_L=float(np.clip(passive["temporoparietal_fascia_L"], 0.0, 1.0)),
-            temple_fascia_tension_R=float(np.clip(passive["temporoparietal_fascia_R"], 0.0, 1.0)),
+            anterior_auricular_L=_c((active["anterior_auricular_L"] + passive["anterior_auricular_L"]) * mob),
+            anterior_auricular_R=_c((active["anterior_auricular_R"] + passive["anterior_auricular_R"]) * mob),
+            superior_auricular_L=_c((active["superior_auricular_L"] + passive["superior_auricular_L"]) * mob),
+            superior_auricular_R=_c((active["superior_auricular_R"] + passive["superior_auricular_R"]) * mob),
+            posterior_auricular_L=_c((active["posterior_auricular_L"] + passive["posterior_auricular_L"]) * mob),
+            posterior_auricular_R=_c((active["posterior_auricular_R"] + passive["posterior_auricular_R"]) * mob),
+            occipitalis_L=_c(active["occipitalis_L"] + 0.3 * passive["occipitalis_L"]),
+            occipitalis_R=_c(active["occipitalis_R"] + 0.3 * passive["occipitalis_R"]),
+            epicranial_aponeurosis_tension=_c(passive["epicranial_aponeurosis"]),
+            temple_fascia_tension_L=_c(passive["temporoparietal_fascia_L"]),
+            temple_fascia_tension_R=_c(passive["temporoparietal_fascia_R"]),
             ear_displacement_L_mm=disp_L,
             ear_displacement_R_mm=disp_R,
             auricular_cartilage_flex_L=flex_L,
