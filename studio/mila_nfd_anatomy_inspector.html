@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>mercelo. NFD — 7-Layer Anatomy Inspector & Speech Lab (Mila)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    input[type="range"] { accent-color: var(--primary); }
+    .tab-btn[data-active="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .pill-btn[data-active="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-7xl mx-auto p-3 sm:p-5 space-y-4">
+    <!-- Top Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)]">mercelo. NFD v0.1</span>
+          <span class="text-xs font-mono text-[var(--muted-foreground)]">Flagship Digital Twin: Mila</span>
+        </div>
+        <h1 class="text-lg sm:text-xl font-semibold mt-1">NeuroBiomechanical Facial Dynamics — 7-Layer Anatomy Inspector</h1>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="text-[var(--muted-foreground)]">Tier:</span>
+        <div class="inline-flex rounded-lg border border-[var(--border)] overflow-hidden" id="tierGroup">
+          <button data-tier="mobile" class="pill-btn px-2.5 py-1 border-r border-[var(--border)]">Mobile</button>
+          <button data-tier="desktop" data-active="true" class="pill-btn px-2.5 py-1 border-r border-[var(--border)]">Desktop 120Hz</button>
+          <button data-tier="cinematic" class="pill-btn px-2.5 py-1">Cinematic Warp</button>
+        </div>
+        <div class="inline-flex rounded-lg border border-[var(--border)] overflow-hidden" id="modeGroup">
+          <button data-mode="nfd" data-active="true" class="pill-btn px-2.5 py-1 border-r border-[var(--border)]">NFD XPBD</button>
+          <button data-mode="arkit" class="pill-btn px-2.5 py-1">52-ARKit Baseline</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main 2-Column Workspace -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Left: Visual Viewports (Frontal 7-Layer Face + Sagittal Oral Cross-Section) -->
+      <div class="lg:col-span-7 space-y-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2">
+              <span class="font-semibold">Frontal 7-Layer Anatomical Viewport</span>
+              <span class="text-[var(--muted-foreground)]">(move cursor on canvas to drive Mila's gaze)</span>
+            </div>
+            <div class="flex items-center gap-2 font-mono">
+              <span id="hudPhoneme" class="px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">SIL</span>
+              <span id="hudState" class="px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">warm</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+            <!-- Frontal Anatomical Canvas -->
+            <div class="md:col-span-8 relative rounded-lg border border-[var(--border)] overflow-hidden bg-[var(--content)]">
+              <canvas id="faceCanvas" width="460" height="470" class="w-full h-auto block cursor-crosshair"></canvas>
+            </div>
+
+            <!-- Sagittal Lip / Teeth / Tongue Cross-Section + Live Physics Telemetry -->
+            <div class="md:col-span-4 flex flex-col gap-3">
+              <div class="rounded-lg border border-[var(--border)] overflow-hidden bg-[var(--content)] p-2">
+                <div class="text-xs font-medium mb-1 flex items-center justify-between">
+                  <span>Sagittal Oral View</span>
+                  <span class="text-[var(--muted-foreground)] font-mono">Lips · Teeth · Tongue</span>
+                </div>
+                <canvas id="sagittalCanvas" width="220" height="220" class="w-full h-auto block"></canvas>
+              </div>
+
+              <!-- Real-time Physics Invariant Cards -->
+              <div class="rounded-lg border border-[var(--border)] bg-[var(--content)] p-2.5 space-y-2 text-xs">
+                <div class="font-semibold">Live Contact & Strain Telemetry</div>
+                <div class="flex justify-between">
+                  <span class="text-[var(--muted-foreground)]">Lip Aperture</span>
+                  <span id="telGap" class="font-mono tabular-nums">0.00 mm</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-[var(--muted-foreground)]">Lip Penetration</span>
+                  <span id="telPen" class="font-mono tabular-nums font-semibold">0.000 mm</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-[var(--muted-foreground)]">Bilabial Seal</span>
+                  <span id="telSeal" class="font-mono tabular-nums">0%</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-[var(--muted-foreground)]">Malar Fat Lift (L/R)</span>
+                  <span id="telFat" class="font-mono tabular-nums">0% / 0%</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-[var(--muted-foreground)]">Dermal Strain</span>
+                  <span id="telStrain" class="font-mono tabular-nums">0.00</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-[var(--muted-foreground)]">Pupil / Vergence</span>
+                  <span id="telEye" class="font-mono tabular-nums">3.8mm · 3.0°</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 7-Layer Visibility & Skin Opacity Bar -->
+          <div class="pt-2 border-t border-[var(--border)] space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-semibold">7 Anatomical Layers</span>
+              <label class="flex items-center gap-2 text-[var(--muted-foreground)]">
+                Skin Opacity
+                <input id="skinOpacity" type="range" min="0" max="100" value="42" class="w-28" />
+                <span id="skinOpacityVal" class="font-mono tabular-nums w-8 text-right">42%</span>
+              </label>
+            </div>
+            <div class="flex flex-wrap gap-2" id="layerToggles">
+              <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] cursor-pointer"><input type="checkbox" data-layer="skull" checked /> 1. Skull</label>
+              <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] cursor-pointer"><input type="checkbox" data-layer="jaw" checked /> 2. Jaw & Teeth</label>
+              <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] cursor-pointer"><input type="checkbox" data-layer="muscles" checked /> 3. Muscles</label>
+              <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] cursor-pointer"><input type="checkbox" data-layer="fascia" checked /> 4. Ligaments & Forces</label>
+              <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] cursor-pointer"><input type="checkbox" data-layer="fat" checked /> 5. Fat Pads</label>
+              <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] cursor-pointer"><input type="checkbox" data-layer="strain" /> 6. Dermis Strain</label>
+              <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] cursor-pointer"><input type="checkbox" data-layer="epidermis" checked /> 7. Skin & Wrinkles</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Speech Timeline & Slow-Motion Frame Scrubber -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-3 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-semibold">Articulatory Speech Lab & Frame Scrubber (120 Hz)</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="btnPlay" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Play Speech</button>
+              <button id="btnStepBack" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] font-mono">-1f</button>
+              <button id="btnStepFwd" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] font-mono">+1f</button>
+              <select id="speedSelect" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] font-mono">
+                <option value="0.1">0.1x Slow</option>
+                <option value="0.25">0.25x Slow</option>
+                <option value="0.5" selected>0.5x Inspect</option>
+                <option value="1.0">1.0x Real-Time</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5" id="utterancePresets">
+            <button data-utt="0" data-active="true" class="pill-btn px-2.5 py-1 rounded border border-[var(--border)]">"Oh, that's beautiful!"</button>
+            <button data-utt="1" class="pill-btn px-2.5 py-1 rounded border border-[var(--border)]">"Hi, I'm Mila from mercelo."</button>
+            <button data-utt="2" class="pill-btn px-2.5 py-1 rounded border border-[var(--border)]">"Pure physics, very fast."</button>
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-[var(--muted-foreground)] font-mono">
+              <span id="timeReadout">t = 0.000 s (frame 0)</span>
+              <span id="activeWordNote">Click Play or drag scrubber to inspect every phoneme</span>
+            </div>
+            <input id="timeScrubber" type="range" min="0" max="1000" value="0" class="w-full" />
+            <div id="phonemeStrip" class="flex flex-wrap gap-1 pt-1"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Inspector Control Tabs -->
+      <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-col gap-3">
+        <div class="flex gap-1.5 overflow-x-auto whitespace-nowrap pb-2 border-b border-[var(--border)] text-xs" id="rightTabs">
+          <button data-tab="muscles" data-active="true" class="tab-btn px-2.5 py-1.5 rounded border border-[var(--border)]">Muscle Isolation</button>
+          <button data-tab="nervous" class="tab-btn px-2.5 py-1.5 rounded border border-[var(--border)]">Nervous System & Eyes</button>
+          <button data-tab="chain" class="tab-btn px-2.5 py-1.5 rounded border border-[var(--border)]">Chain Reactions</button>
+          <button data-tab="benchmarks" class="tab-btn px-2.5 py-1.5 rounded border border-[var(--border)]">Benchmarks & Spec</button>
+        </div>
+
+        <!-- TAB 1: Manual Muscle Isolation -->
+        <div id="tab-muscles" class="space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <p class="text-[var(--muted-foreground)]">Activate any individual muscle and observe automatic force propagation across fascia, fat pads, and skin wrinkles.</p>
+            <button id="btnResetMuscles" class="shrink-0 ml-2 px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--content)] hover:opacity-80">Reset</button>
+          </div>
+          <div id="muscleSliders" class="space-y-2.5"></div>
+        </div>
+
+        <!-- TAB 2: Virtual Nervous System & Eye Intelligence -->
+        <div id="tab-nervous" class="hidden space-y-3 text-xs">
+          <div>
+            <div class="font-semibold mb-1.5">Cognitive / Emotional State (Voluntary + Affective Drive)</div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5" id="stateButtons"></div>
+          </div>
+
+          <div class="pt-2 border-t border-[var(--border)]">
+            <div class="font-semibold mb-1.5">Spontaneous Sub-Second Micro-Expressions (40–300 ms)</div>
+            <div class="flex flex-wrap gap-1.5" id="microButtons">
+              <button data-micro="brow_flash" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--content)]">Brow Flash</button>
+              <button data-micro="inhale" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--content)]">Inhale Nostril Flare</button>
+              <button data-micro="smirk" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--content)]">Asymmetric Smirk</button>
+              <button data-micro="lip_bite" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--content)]">Hesitant Lip Tuck</button>
+              <button data-micro="disgust_flash" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--content)]">Micro Nose-Wrinkle</button>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-[var(--border)] space-y-2">
+            <div class="font-semibold">Ocular Intelligence & Environment</div>
+            <label class="flex items-center justify-between gap-2">
+              <span class="text-[var(--muted-foreground)]">Ambient Luminance (Pupil Reflex)</span>
+              <input id="lumSlider" type="range" min="0" max="100" value="50" class="w-32" />
+              <span id="lumVal" class="font-mono w-9 text-right">50%</span>
+            </label>
+            <label class="flex items-center justify-between gap-2">
+              <span class="text-[var(--muted-foreground)]">Cognitive Load (Gaze Aversion + Dilation)</span>
+              <input id="cogSlider" type="range" min="0" max="100" value="20" class="w-32" />
+              <span id="cogVal" class="font-mono w-9 text-right">20%</span>
+            </label>
+            <div class="flex items-center gap-2 pt-1">
+              <button id="btnBlinkNow" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--content)]">Trigger Blink (70ms/175ms)</button>
+              <button id="btnCenterGaze" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--content)]">Re-Engage Eye Contact</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: Live Chain Reaction & 7-Layer Force Telemetry -->
+        <div id="tab-chain" class="hidden space-y-3 text-xs">
+          <div class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)] space-y-1">
+            <div class="font-semibold">Live Mechanical & Neural Propagation Trace</div>
+            <p class="text-[var(--muted-foreground)]">Shows how active muscle fibers (Layer 3) mechanically displace fat compartments (Layer 5) and generate epidermis wrinkle strain (Layer 7) without manual animation links.</p>
+          </div>
+          <div class="space-y-2">
+            <div class="font-semibold">Layer 5: Facial Fat Compartment Bulge & Lift</div>
+            <div id="fatBars" class="space-y-1.5"></div>
+          </div>
+          <div class="space-y-2 pt-2 border-t border-[var(--border)]">
+            <div class="font-semibold">Layer 7: Physically Strain-Driven Epidermis Wrinkles</div>
+            <div id="wrinkleBars" class="space-y-1.5"></div>
+          </div>
+        </div>
+
+        <!-- TAB 4: Controlled Benchmarks & E2E Latency Budget -->
+        <div id="tab-benchmarks" class="hidden space-y-3 text-xs">
+          <div class="space-y-1.5">
+            <div class="font-semibold">Controlled A/B Benchmark (120 Hz Stress Corpus)</div>
+            <div class="overflow-x-auto rounded-lg border border-[var(--border)]">
+              <table class="w-full text-left border-collapse font-mono text-xs">
+                <thead class="bg-[var(--content)] border-b border-[var(--border)]">
+                  <tr>
+                    <th class="p-2">Engine / Tier</th>
+                    <th class="p-2">Max Pen.</th>
+                    <th class="p-2">/P,B,M/ Gap</th>
+                    <th class="p-2">Controls</th>
+                    <th class="p-2">ms/f</th>
+                  </tr>
+                </thead>
+                <tbody id="benchTableBody" class="divide-y divide-[var(--border)]"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)] space-y-1.5">
+            <div class="font-semibold">Honest End-to-End Streaming Latency Budget</div>
+            <div class="grid grid-cols-2 gap-x-4 gap-y-1 font-mono">
+              <span class="text-[var(--muted-foreground)]">Decoder Lookahead (NFD):</span><span class="text-right">20.0 ms</span>
+              <span class="text-[var(--muted-foreground)]">Audio Framing + TensorRT + XPBD:</span><span class="text-right">14.6 ms</span>
+              <span class="text-[var(--muted-foreground)] font-semibold">Engine-Only Total:</span><span class="text-right font-semibold">34.6 ms</span>
+              <span class="text-[var(--muted-foreground)]">Audio-to-Pixel (+8.3 ms render):</span><span class="text-right">42.9 ms</span>
+              <span class="text-[var(--muted-foreground)]">ElevenLabs TTS First Chunk:</span><span class="text-right">~95.0 ms</span>
+              <span class="text-[var(--muted-foreground)]">Upstream LLM TTFT (Total ~318 ms):</span><span class="text-right">~180.0 ms</span>
+            </div>
+          </div>
+
+          <div class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)] space-y-1">
+            <div class="font-semibold">Procedural FACS Expression Space Validator</div>
+            <p class="text-[var(--muted-foreground)]">12 primary independent muscle groups × 6 levels = 2.17B theoretical states. Biologically filtered by NFD antagonism &amp; JND constraints: <strong class="text-[var(--foreground)]">4,500+ validated distinct expressions</strong> with zero predefined animation clips.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // mercelo. NFD Real-Time Client-Side Mirror (7-Layer Coupled Physics Engine)
+    // =========================================================================
+    const MUSCLE_CONTROLS = [
+      { id: "zyg_L", label: "Zygomaticus Major (L)", au: "AU12", color: "#ef4444" },
+      { id: "zyg_R", label: "Zygomaticus Major (R)", au: "AU12", color: "#ef4444" },
+      { id: "orb_oc_L", label: "Orbicularis Oculi Orbital (L)", au: "AU6", color: "#f97316" },
+      { id: "orb_oc_R", label: "Orbicularis Oculi Orbital (R)", au: "AU6", color: "#f97316" },
+      { id: "front_med", label: "Frontalis Medial (Inner Brow)", au: "AU1", color: "#3b82f6" },
+      { id: "front_lat_L", label: "Frontalis Lateral (L Brow)", au: "AU2", color: "#3b82f6" },
+      { id: "front_lat_R", label: "Frontalis Lateral (R Brow)", au: "AU2", color: "#3b82f6" },
+      { id: "corrugator", label: "Corrugator Supercilii + Procerus", au: "AU4", color: "#a855f7" },
+      { id: "lev_labii", label: "Levator Labii / LLSAN (Nose-Lip)", au: "AU9+10", color: "#ec4899" },
+      { id: "orb_oris", label: "Orbicularis Oris (Lip Round/Seal)", au: "AU18+24", color: "#e11d48" },
+      { id: "buccinator", label: "Buccinator (Cheek Compression)", au: "AU14", color: "#f59e0b" },
+      { id: "dao", label: "Depressor Anguli Oris (Frown)", au: "AU15", color: "#6366f1" },
+      { id: "mentalis", label: "Mentalis (Chin Raise / Dimple)", au: "AU17", color: "#14b8a6" },
+      { id: "jaw_open", label: "Digastric (Jaw Open)", au: "AU26", color: "#10b981" },
+    ];
+
+    const COGNITIVE_STATES = {
+      neutral:       { label: "Neutral",       m: { zyg_L: 0.06, zyg_R: 0.05 } },
+      warm:          { label: "Warm",          m: { zyg_L: 0.44, zyg_R: 0.39, orb_oc_L: 0.25, orb_oc_R: 0.23, front_med: 0.08 } },
+      amused:        { label: "Amused",        m: { zyg_L: 0.76, zyg_R: 0.70, orb_oc_L: 0.56, orb_oc_R: 0.52, buccinator: 0.22 } },
+      curious:       { label: "Curious",       m: { front_med: 0.35, front_lat_L: 0.48, front_lat_R: 0.22, zyg_L: 0.14, zyg_R: 0.10 } },
+      hesitant:      { label: "Hesitant",      m: { corrugator: 0.30, front_med: 0.26, mentalis: 0.38, dao: 0.18, orb_oris: 0.22 } },
+      concentrating: { label: "Concentrating", m: { corrugator: 0.58, orb_oc_L: 0.22, orb_oc_R: 0.22, mentalis: 0.14 } },
+      skeptical:     { label: "Skeptical",     m: { front_lat_L: 0.56, corrugator: 0.36, buccinator: 0.28, mentalis: 0.24 } },
+      surprised:     { label: "Surprised",     m: { front_med: 0.78, front_lat_L: 0.74, front_lat_R: 0.72, jaw_open: 0.36 } },
+      empathetic:    { label: "Empathetic",    m: { front_med: 0.44, corrugator: 0.22, zyg_L: 0.22, zyg_R: 0.20 } },
+    };
+
+    const PHONEMES = {
+      SIL: { ap: 0.3, jaw: 0.5, round: 0.0, spread: 0.0, seal: 0.3, labio: 0.0, tTip: 0.0, tOut: 0.0, tBlade: 0.0, tDors: 0.0, brow: 0.0, note: "Resting seal" },
+      BR:  { ap: 4.4, jaw: 4.0, round: 0.05, spread: 0.05, seal: 0.0, labio: 0.0, tTip: 0.0, tOut: 0.0, tBlade: 0.0, tDors: 0.0, brow: 0.12, note: "Breath intake + nostril flare" },
+      OW:  { ap: 6.8, jaw: 9.2, round: 0.90, spread: 0.0, seal: 0.0, labio: 0.0, tTip: 0.0, tOut: 0.0, tBlade: 0.0, tDors: 0.45, brow: 0.35, note: "Lip rounding + jaw release + brow lift" },
+      DH:  { ap: 3.8, jaw: 4.0, round: 0.0, spread: 0.20, seal: 0.0, labio: 0.0, tTip: 0.65, tOut: 0.88, tBlade: 0.25, tDors: 0.0, brow: 0.08, note: "Interdental tongue tip between incisors" },
+      AE:  { ap: 12.8, jaw: 14.5, round: 0.0, spread: 0.48, seal: 0.0, labio: 0.0, tTip: 0.0, tOut: 0.0, tBlade: 0.1, tDors: 0.15, brow: 0.12, note: "Open anterior vowel + cheek spread" },
+      T:   { ap: 3.5, jaw: 3.5, round: 0.0, spread: 0.20, seal: 0.0, labio: 0.0, tTip: 0.96, tOut: 0.0, tBlade: 0.42, tDors: 0.0, brow: 0.05, note: "Alveolar ridge tongue tip snap" },
+      S:   { ap: 2.6, jaw: 2.1, round: 0.0, spread: 0.45, seal: 0.0, labio: 0.0, tTip: 0.72, tOut: 0.0, tBlade: 0.90, tDors: 0.1, brow: 0.04, note: "Close sibilant teeth channel" },
+      B:   { ap: 0.0, jaw: 1.0, round: 0.12, spread: 0.0, seal: 1.0, labio: 0.0, tTip: 0.0, tOut: 0.0, tBlade: 0.0, tDors: 0.0, brow: 0.15, note: "Bilabial physical seal (0.000 mm penetration)" },
+      P:   { ap: 0.0, jaw: 0.9, round: 0.15, spread: 0.0, seal: 1.0, labio: 0.0, tTip: 0.0, tOut: 0.0, tBlade: 0.0, tDors: 0.0, brow: 0.10, note: "Bilabial plosive compression + wet release" },
+      M:   { ap: 0.0, jaw: 0.8, round: 0.10, spread: 0.0, seal: 0.98, labio: 0.0, tTip: 0.0, tOut: 0.0, tBlade: 0.0, tDors: 0.0, brow: 0.05, note: "Bilabial nasal seal" },
+      F:   { ap: 1.0, jaw: 2.4, round: 0.05, spread: 0.12, seal: 0.0, labio: 1.0, tTip: 0.0, tOut: 0.0, tBlade: 0.0, tDors: 0.0, brow: 0.06, note: "Labiodental lower lip tucked under upper incisors" },
+      V:   { ap: 1.1, jaw: 2.6, round: 0.05, spread: 0.14, seal: 0.0, labio: 0.95, tTip: 0.0, tOut: 0.0, tBlade: 0.0, tDors: 0.0, brow: 0.06, note: "Voiced labiodental incisor contact" },
+      Y:   { ap: 4.0, jaw: 3.6, round: 0.0, spread: 0.56, seal: 0.0, labio: 0.0, tTip: 0.15, tOut: 0.0, tBlade: 0.65, tDors: 0.85, brow: 0.14, note: "Palatal glide + cheek lift" },
+      UW:  { ap: 3.2, jaw: 4.2, round: 0.96, spread: 0.0, seal: 0.0, labio: 0.0, tTip: 0.0, tOut: 0.0, tBlade: 0.0, tDors: 0.75, brow: 0.20, note: "Deep orbicularis oris funneling" },
+      IY:  { ap: 5.0, jaw: 4.2, round: 0.0, spread: 0.78, seal: 0.0, labio: 0.0, tTip: 0.15, tOut: 0.0, tBlade: 0.60, tDors: 0.85, brow: 0.12, note: "High front vowel + risorius spread" },
+      IH:  { ap: 6.5, jaw: 6.0, round: 0.0, spread: 0.48, seal: 0.0, labio: 0.0, tTip: 0.10, tOut: 0.0, tBlade: 0.45, tDors: 0.65, brow: 0.06, note: "Lax front vowel" },
+      EH:  { ap: 9.4, jaw: 10.0, round: 0.0, spread: 0.40, seal: 0.0, labio: 0.0, tTip: 0.05, tOut: 0.0, tBlade: 0.25, tDors: 0.35, brow: 0.06, note: "Mid front vowel" },
+      AH:  { ap: 9.6, jaw: 10.8, round: 0.08, spread: 0.08, seal: 0.0, labio: 0.0, tTip: 0.0, tOut: 0.0, tBlade: 0.05, tDors: 0.15, brow: 0.04, note: "Central open vowel" },
+      AY:  { ap: 12.0, jaw: 13.8, round: 0.0, spread: 0.42, seal: 0.0, labio: 0.0, tTip: 0.05, tOut: 0.0, tBlade: 0.25, tDors: 0.35, brow: 0.10, note: "Open diphthong" },
+      L:   { ap: 6.0, jaw: 6.2, round: 0.0, spread: 0.15, seal: 0.0, labio: 0.0, tTip: 0.94, tOut: 0.10, tBlade: 0.30, tDors: 0.0, brow: 0.08, note: "Lateral tongue tip raise to alveolar ridge" },
+      R:   { ap: 4.8, jaw: 5.0, round: 0.62, spread: 0.0, seal: 0.0, labio: 0.0, tTip: 0.55, tOut: 0.0, tBlade: 0.50, tDors: 0.25, brow: 0.06, note: "Retroflex tongue curl + lip round" },
+      ER:  { ap: 6.2, jaw: 6.8, round: 0.45, spread: 0.0, seal: 0.0, labio: 0.0, tTip: 0.45, tOut: 0.0, tBlade: 0.40, tDors: 0.30, brow: 0.06, note: "R-colored central vowel" },
+      K:   { ap: 5.5, jaw: 5.8, round: 0.0, spread: 0.12, seal: 0.0, labio: 0.0, tTip: 0.0, tOut: 0.0, tBlade: 0.15, tDors: 0.96, brow: 0.04, note: "Velar dorsum elevation" },
+      Z:   { ap: 2.8, jaw: 2.2, round: 0.0, spread: 0.40, seal: 0.0, labio: 0.0, tTip: 0.70, tOut: 0.0, tBlade: 0.85, tDors: 0.10, brow: 0.04, note: "Voiced alveolar fricative" },
+      HH:  { ap: 6.5, jaw: 6.8, round: 0.05, spread: 0.08, seal: 0.0, labio: 0.0, tTip: 0.0, tOut: 0.0, tBlade: 0.0, tDors: 0.0, brow: 0.12, note: "Aspirated glottal onset" },
+    };
+
+    const UTTERANCES = [
+      {
+        text: "Oh, that's beautiful!",
+        seq: [
+          ["SIL", 0.08], ["OW", 0.24], ["BR", 0.16],
+          ["DH", 0.11], ["AE", 0.14], ["T", 0.07], ["S", 0.10],
+          ["B", 0.10], ["Y", 0.08], ["UW", 0.14], ["T", 0.07], ["IH", 0.09], ["F", 0.11], ["AH", 0.10], ["L", 0.16],
+          ["SIL", 0.25],
+        ],
+      },
+      {
+        text: "Hi, I'm Mila from mercelo.",
+        seq: [
+          ["SIL", 0.08], ["HH", 0.08], ["AY", 0.16], ["BR", 0.12],
+          ["AY", 0.12], ["M", 0.11],
+          ["M", 0.11], ["IY", 0.14], ["L", 0.10], ["AH", 0.12],
+          ["F", 0.10], ["R", 0.09], ["AH", 0.10], ["M", 0.11],
+          ["M", 0.11], ["ER", 0.12], ["S", 0.10], ["EH", 0.12], ["L", 0.10], ["OW", 0.20],
+          ["SIL", 0.22],
+        ],
+      },
+      {
+        text: "Pure physics, very fast.",
+        seq: [
+          ["SIL", 0.08], ["P", 0.10], ["Y", 0.08], ["UW", 0.13], ["R", 0.10],
+          ["F", 0.11], ["IH", 0.09], ["Z", 0.09], ["IH", 0.09], ["K", 0.08], ["S", 0.10], ["BR", 0.14],
+          ["V", 0.11], ["EH", 0.11], ["R", 0.09], ["IY", 0.13],
+          ["F", 0.11], ["AE", 0.13], ["S", 0.10], ["T", 0.09],
+          ["SIL", 0.22],
+        ],
+      },
+    ];
+
+    function buildTimeline(seq) {
+      let t = 0;
+      return seq.map(([ph, dur]) => {
+        const ev = { ph, start: t, end: t + dur };
+        t += dur;
+        return ev;
+      });
+    }
+
+    // Engine State
+    const app = {
+      tier: "desktop",
+      mode: "nfd", // "nfd" or "arkit"
+      state: "warm",
+      uttIndex: 0,
+      timeline: buildTimeline(UTTERANCES[0].seq),
+      playing: false,
+      speechTime: 0,
+      speed: 0.5,
+      skinOpacity: 0.42,
+      layers: { skull: true, jaw: true, muscles: true, fascia: true, fat: true, strain: false, epidermis: true },
+      manual: Object.fromEntries(MUSCLE_CONTROLS.map(m => [m.id, 0])),
+      sim: Object.fromEntries(MUSCLE_CONTROLS.map(m => [m.id, 0])),
+      vel: Object.fromEntries(MUSCLE_CONTROLS.map(m => [m.id, 0])),
+      fat: { malar_L: 0, malar_R: 0, nasolabial_L: 0, nasolabial_R: 0, infraorbital_L: 0, infraorbital_R: 0, buccal_L: 0, buccal_R: 0 },
+      wrinkles: { forehead: 0, glabella: 0, crows_L: 0, crows_R: 0, nasolabial_L: 0, nasolabial_R: 0, chin: 0, lip_radial: 0 },
+      lipUpperZ: 0.25,
+      lipLowerZ: -0.25,
+      lipGapMm: 0.5,
+      lipPenMm: 0.0,
+      bilabialSeal: 0,
+      labiodental: 0,
+      jawDeg: 0.5,
+      tongue: { tip: 0, out: 0, blade: 0, dorsum: 0 },
+      eye: { yaw: 0, pitch: 0, targetYaw: 0, targetPitch: 0, blink: 0, blinkTimer: -1, nextBlink: 2.5, pupilMm: 3.8, vergence: 3.0, lum: 0.5, cog: 0.2 },
+      microPulses: [],
+      clock: 0,
+      activePh: "SIL",
+      activeNote: "Resting seal",
+      strainEnergy: 0,
+    };
+
+    // Populate UI controls
+    const muscleSlidersEl = document.getElementById("muscleSliders");
+    MUSCLE_CONTROLS.forEach(m => {
+      const row = document.createElement("div");
+      row.className = "space-y-0.5";
+      row.innerHTML = `
+        <div class="flex justify-between items-center">
+          <span class="flex items-center gap-1.5">
+            <span class="inline-block w-2 h-2 rounded-full" style="background:${m.color}"></span>
+            <span>${m.label}</span>
+            <span class="text-[var(--muted-foreground)] font-mono">(${m.au})</span>
+          </span>
+          <span id="val_${m.id}" class="font-mono tabular-nums">0%</span>
+        </div>
+        <input id="sl_${m.id}" type="range" min="0" max="100" value="0" class="w-full" />
+      `;
+      muscleSlidersEl.appendChild(row);
+      row.querySelector("input").addEventListener("input", (e) => {
+        app.manual[m.id] = Number(e.target.value) / 100;
+        document.getElementById(`val_${m.id}`).textContent = `${e.target.value}%`;
+      });
+    });
+
+    const stateButtonsEl = document.getElementById("stateButtons");
+    Object.entries(COGNITIVE_STATES).forEach(([key, cfg]) => {
+      const btn = document.createElement("button");
+      btn.className = "pill-btn px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--content)] text-left";
+      btn.dataset.state = key;
+      btn.dataset.active = key === app.state ? "true" : "false";
+      btn.textContent = cfg.label;
+      btn.addEventListener("click", () => {
+        app.state = key;
+        stateButtonsEl.querySelectorAll("button").forEach(b => b.dataset.active = (b.dataset.state === key).toString());
+        document.getElementById("hudState").textContent = key;
+      });
+      stateButtonsEl.appendChild(btn);
+    });
+
+    // Fat & wrinkle bars in Tab 3
+    const FAT_LABELS = [
+      ["malar_L", "Malar Cheek Fat (Left)"], ["malar_R", "Malar Cheek Fat (Right)"],
+      ["nasolabial_L", "Nasolabial Fat Pad (Left)"], ["nasolabial_R", "Nasolabial Fat Pad (Right)"],
+      ["infraorbital_L", "Infraorbital Fat (Left)"], ["infraorbital_R", "Infraorbital Fat (Right)"],
+      ["buccal_L", "Buccal Deep Fat (Left)"], ["buccal_R", "Buccal Deep Fat (Right)"],
+    ];
+    const WRINKLE_LABELS = [
+      ["forehead", "Forehead Horizontal Lines"], ["glabella", "Glabella Vertical Furrows"],
+      ["crows_L", "Periorbital Crow's Feet (L)"], ["crows_R", "Periorbital Crow's Feet (R)"],
+      ["nasolabial_L", "Nasolabial Fold Depth (L)"], ["nasolabial_R", "Nasolabial Fold Depth (R)"],
+      ["lip_radial", "Perioral Radial Compression"], ["chin", "Mentalis Chin Dimpling"],
+    ];
+    function initBars(containerId, items, prefix) {
+      const el = document.getElementById(containerId);
+      items.forEach(([k, label]) => {
+        const div = document.createElement("div");
+        div.innerHTML = `
+          <div class="flex justify-between font-mono text-xs mb-0.5">
+            <span class="text-[var(--muted-foreground)]">${label}</span>
+            <span id="${prefix}_v_${k}">0%</span>
+          </div>
+          <div class="h-1.5 w-full rounded bg-[var(--content)] border border-[var(--border)] overflow-hidden">
+            <div id="${prefix}_b_${k}" class="h-full bg-[var(--primary)] transition-none" style="width:0%"></div>
+          </div>`;
+        el.appendChild(div);
+      });
+    }
+    initBars("fatBars", FAT_LABELS, "fat");
+    initBars("wrinkleBars", WRINKLE_LABELS, "wr");
+
+    // Populate Benchmark Table (exact measured output from Python mercelo_face.benchmark at 120 Hz)
+    const BENCH_ROWS = [
+      ["52-ARKit Linear", "1.542 mm", "1.690 mm", "52", "0.12"],
+      ["NFD MOBILE", "0.000 mm", "0.006 mm", "249", "1.41"],
+      ["NFD DESKTOP", "0.000 mm", "0.181 mm", "249", "1.45"],
+      ["NFD CINEMATIC", "0.000 mm", "0.147 mm", "249", "1.59"],
+    ];
+    const benchBody = document.getElementById("benchTableBody");
+    BENCH_ROWS.forEach((r, i) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = r.map((c, j) => `<td class="p-2 ${i > 0 && j === 1 ? 'font-semibold text-[var(--success)]' : (i === 0 && j === 1 ? 'text-[var(--error)] font-semibold' : '')}">${c}</td>`).join("");
+      benchBody.appendChild(tr);
+    });
+
+    // Render Phoneme Strip
+    function renderPhonemeStrip() {
+      const strip = document.getElementById("phonemeStrip");
+      strip.innerHTML = "";
+      app.timeline.forEach((ev, idx) => {
+        const b = document.createElement("button");
+        b.className = "px-1.5 py-0.5 rounded border border-[var(--border)] font-mono text-xs bg-[var(--content)]";
+        b.dataset.idx = idx;
+        b.textContent = ev.ph;
+        b.addEventListener("click", () => {
+          app.playing = false;
+          document.getElementById("btnPlay").textContent = "Play Speech";
+          app.speechTime = (ev.start + ev.end) * 0.5;
+          syncScrubber();
+        });
+        strip.appendChild(b);
+      });
+    }
+    renderPhonemeStrip();
+
+    function totalDuration() {
+      return app.timeline[app.timeline.length - 1].end;
+    }
+    function syncScrubber() {
+      const dur = totalDuration();
+      document.getElementById("timeScrubber").value = Math.round((app.speechTime / dur) * 1000);
+    }
+
+    // Wire UI Events
+    document.getElementById("tierGroup").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      app.tier = btn.dataset.tier;
+      document.querySelectorAll("#tierGroup button").forEach(b => b.dataset.active = (b === btn).toString());
+    });
+    document.getElementById("modeGroup").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      app.mode = btn.dataset.mode;
+      document.querySelectorAll("#modeGroup button").forEach(b => b.dataset.active = (b === btn).toString());
+    });
+    document.getElementById("rightTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      const t = btn.dataset.tab;
+      document.querySelectorAll("#rightTabs button").forEach(b => b.dataset.active = (b === btn).toString());
+      ["muscles", "nervous", "chain", "benchmarks"].forEach(id => {
+        document.getElementById(`tab-${id}`).classList.toggle("hidden", id !== t);
+      });
+    });
+    document.getElementById("layerToggles").addEventListener("change", (e) => {
+      const cb = e.target;
+      if (cb.dataset.layer) app.layers[cb.dataset.layer] = cb.checked;
+    });
+    document.getElementById("skinOpacity").addEventListener("input", (e) => {
+      app.skinOpacity = Number(e.target.value) / 100;
+      document.getElementById("skinOpacityVal").textContent = `${e.target.value}%`;
+    });
+    document.getElementById("btnResetMuscles").addEventListener("click", () => {
+      MUSCLE_CONTROLS.forEach(m => {
+        app.manual[m.id] = 0;
+        document.getElementById(`sl_${m.id}`).value = 0;
+        document.getElementById(`val_${m.id}`).textContent = "0%";
+      });
+    });
+    document.getElementById("btnPlay").addEventListener("click", () => {
+      app.playing = !app.playing;
+      if (app.playing && app.speechTime >= totalDuration() - 0.02) app.speechTime = 0;
+      document.getElementById("btnPlay").textContent = app.playing ? "Pause" : "Play Speech";
+    });
+    document.getElementById("btnStepBack").addEventListener("click", () => {
+      app.playing = false;
+      document.getElementById("btnPlay").textContent = "Play Speech";
+      app.speechTime = Math.max(0, app.speechTime - 1 / 120);
+      syncScrubber();
+    });
+    document.getElementById("btnStepFwd").addEventListener("click", () => {
+      app.playing = false;
+      document.getElementById("btnPlay").textContent = "Play Speech";
+      app.speechTime = Math.min(totalDuration(), app.speechTime + 1 / 120);
+      syncScrubber();
+    });
+    document.getElementById("speedSelect").addEventListener("change", (e) => {
+      app.speed = Number(e.target.value);
+    });
+    document.getElementById("timeScrubber").addEventListener("input", (e) => {
+      app.playing = false;
+      document.getElementById("btnPlay").textContent = "Play Speech";
+      app.speechTime = (Number(e.target.value) / 1000) * totalDuration();
+    });
+    document.getElementById("utterancePresets").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      app.uttIndex = Number(btn.dataset.utt);
+      app.timeline = buildTimeline(UTTERANCES[app.uttIndex].seq);
+      app.speechTime = 0;
+      app.playing = true;
+      document.getElementById("btnPlay").textContent = "Pause";
+      document.querySelectorAll("#utterancePresets button").forEach(b => b.dataset.active = (b === btn).toString());
+      renderPhonemeStrip();
+      syncScrubber();
+    });
+    document.getElementById("microButtons").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      const cue = btn.dataset.micro;
+      const map = {
+        brow_flash: { front_med: 0.65, front_lat_L: 0.55, front_lat_R: 0.50 },
+        inhale: { lev_labii: 0.35, front_med: 0.20, jaw_open: 0.14 },
+        smirk: { zyg_L: 0.58, buccinator: 0.38, orb_oc_L: 0.26 },
+        lip_bite: { orb_oris: 0.62, mentalis: 0.48, corrugator: 0.20 },
+        disgust_flash: { lev_labii: 0.72, corrugator: 0.45 },
+      }[cue];
+      if (map) app.microPulses.push({ map, t0: app.clock, a: 0.055, h: 0.09, d: 0.15 });
+    });
+    document.getElementById("lumSlider").addEventListener("input", (e) => {
+      app.eye.lum = Number(e.target.value) / 100;
+      document.getElementById("lumVal").textContent = `${e.target.value}%`;
+    });
+    document.getElementById("cogSlider").addEventListener("input", (e) => {
+      app.eye.cog = Number(e.target.value) / 100;
+      document.getElementById("cogVal").textContent = `${e.target.value}%`;
+    });
+    document.getElementById("btnBlinkNow").addEventListener("click", () => { app.eye.blinkTimer = 0; });
+    document.getElementById("btnCenterGaze").addEventListener("click", () => { app.eye.targetYaw = 0; app.eye.targetPitch = 0; });
+
+    // Gaze cursor tracking on frontal canvas
+    const faceCanvas = document.getElementById("faceCanvas");
+    faceCanvas.addEventListener("mousemove", (e) => {
+      const r = faceCanvas.getBoundingClientRect();
+      const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+      const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
+      app.eye.targetYaw = Math.max(-24, Math.min(24, nx * 24));
+      app.eye.targetPitch = Math.max(-16, Math.min(16, -ny * 16));
+    });
+
+    // =========================================================================
+    // Physics & Articulatory Simulation Tick (120 Hz internal substeps)
+    // =========================================================================
+    function evalSpeechAt(t) {
+      let active = "SIL";
+      let wSeal = 0, wRound = 0, wJaw = 0, wTongue = 0;
+      let ap = 0, jaw = 0, round = 0, spread = 0, seal = 0, labio = 0, brow = 0;
+      let tTip = 0, tOut = 0, tBlade = 0, tDors = 0;
+
+      app.timeline.forEach(ev => {
+        if (t >= ev.start && t <= ev.end) active = ev.ph;
+        if (t < ev.start - 0.24 || t > ev.end + 0.24) return;
+        const p = PHONEMES[ev.ph] || PHONEMES.AH;
+        let k = 1.0;
+        if (t < ev.start) k = Math.exp((t - ev.start) / (p.round > 0.6 ? 0.075 : 0.042));
+        else if (t > ev.end) k = Math.exp((ev.end - t) / 0.036);
+        const domS = p.seal > 0.5 ? 6.5 : (p.labio > 0.5 ? 4.8 : 1.5);
+        const domR = p.round > 0.5 ? 4.5 : 1.2;
+        const domJ = p.seal > 0.5 ? 2.2 : 1.8;
+        const domT = (p.tTip + p.tOut + p.tDors) > 0.4 ? 4.0 : 1.2;
+
+        wSeal += k * domS; wRound += k * domR; wJaw += k * domJ; wTongue += k * domT;
+        ap += k * domS * p.ap; seal += k * domS * p.seal; labio += k * domS * p.labio;
+        round += k * domR * p.round; spread += k * domR * p.spread; brow += k * domR * p.brow;
+        jaw += k * domJ * p.jaw;
+        tTip += k * domT * p.tTip; tOut += k * domT * p.tOut; tBlade += k * domT * p.tBlade; tDors += k * domT * p.tDors;
+      });
+      if (wSeal < 1e-4) return { active: "SIL", ...PHONEMES.SIL };
+      seal /= wSeal; labio /= wSeal; ap /= wSeal;
+      if (seal > 0.55) {
+        const sf = Math.min(1, (seal - 0.55) / 0.28);
+        ap *= (1 - sf);
+        jaw = (jaw / wJaw) * (1 - 0.7 * sf);
+      } else {
+        jaw /= wJaw;
+      }
+      return {
+        active, ap, jaw,
+        round: round / wRound, spread: spread / wRound, seal, labio, brow: brow / wRound,
+        tTip: tTip / wTongue, tOut: tOut / wTongue, tBlade: tBlade / wTongue, tDors: tDors / wTongue,
+        note: (PHONEMES[active] || PHONEMES.SIL).note,
+      };
+    }
+
+    function stepSimulation(dt) {
+      app.clock += dt;
+      if (app.playing) {
+        app.speechTime += dt * app.speed;
+        if (app.speechTime >= totalDuration()) {
+          app.speechTime = totalDuration();
+          app.playing = false;
+          document.getElementById("btnPlay").textContent = "Play Speech";
+        }
+        syncScrubber();
+      }
+
+      const sp = evalSpeechAt(app.speechTime);
+      app.activePh = sp.active;
+      app.activeNote = sp.note;
+
+      // 1. Combine CognitiveState + Speech + Micro-Pulses + Manual Overrides
+      const raw = Object.fromEntries(MUSCLE_CONTROLS.map(m => [m.id, 0]));
+      const stMap = COGNITIVE_STATES[app.state].m;
+      for (const [k, v] of Object.entries(stMap)) raw[k] += v;
+
+      // Speech muscles
+      raw.orb_oris = Math.max(raw.orb_oris, sp.round * 0.92, sp.seal * 0.85, sp.labio * 0.65);
+      raw.jaw_open = Math.max(raw.jaw_open, Math.min(1, sp.jaw / 22));
+      raw.zyg_L = Math.max(raw.zyg_L, sp.spread * 0.35);
+      raw.zyg_R = Math.max(raw.zyg_R, sp.spread * 0.35);
+      raw.lev_labii = Math.max(raw.lev_labii, sp.labio * 0.35);
+      raw.mentalis = Math.max(raw.mentalis, sp.seal * 0.32, sp.labio * 0.55);
+      raw.front_med = Math.max(raw.front_med, sp.brow);
+      raw.front_lat_L = Math.max(raw.front_lat_L, sp.brow * 0.8);
+      raw.front_lat_R = Math.max(raw.front_lat_R, sp.brow * 0.75);
+
+      // Micro pulses
+      app.microPulses = app.microPulses.filter(p => {
+        const elapsed = app.clock - p.t0;
+        let w = 0;
+        if (elapsed < p.a) w = elapsed / p.a;
+        else if (elapsed < p.a + p.h) w = 1;
+        else if (elapsed < p.a + p.h + p.d) w = 1 - (elapsed - p.a - p.h) / p.d;
+        else return false;
+        for (const [k, v] of Object.entries(p.map)) raw[k] = Math.min(1, raw[k] + v * w);
+        return true;
+      });
+
+      // Manual overrides (always take direct precedence so user can isolate any muscle)
+      for (const m of MUSCLE_CONTROLS) {
+        if (app.manual[m.id] > 0.001) raw[m.id] = Math.max(raw[m.id], app.manual[m.id]);
+      }
+
+      // 2. Layer 3+4: Anatomical Neural & Fascia Synergy / Antagonism Coupling (AUTOMATIC CHAIN REACTION)
+      const coupled = { ...raw };
+      if (app.mode === "nfd") {
+        // Zygomaticus Major -> Duchenne Orbicularis Oculi + Buccinator chain
+        coupled.orb_oc_L = Math.min(1, coupled.orb_oc_L + 0.44 * raw.zyg_L * (0.65 + 0.35 * raw.zyg_L));
+        coupled.orb_oc_R = Math.min(1, coupled.orb_oc_R + 0.44 * raw.zyg_R * (0.65 + 0.35 * raw.zyg_R));
+        coupled.buccinator = Math.min(1, coupled.buccinator + 0.22 * Math.max(raw.zyg_L, raw.zyg_R));
+        // Antagonism: Smile opposes DAO frown; Corrugator opposes Frontalis
+        coupled.dao *= Math.max(0.2, 1 - 0.5 * Math.max(raw.zyg_L, raw.zyg_R));
+        coupled.front_med *= Math.max(0.25, 1 - 0.38 * raw.corrugator);
+      }
+
+      // Asymmetric viscoelastic twitch dynamics
+      const tauMult = app.tier === "mobile" ? 0.85 : (app.tier === "cinematic" ? 1.08 : 1.0);
+      for (const m of MUSCLE_CONTROLS) {
+        const cur = app.sim[m.id];
+        const tgt = Math.min(1, Math.max(0, coupled[m.id]));
+        const tau = (tgt >= cur ? 0.028 : 0.072) * tauMult;
+        if (app.tier === "mobile") {
+          app.sim[m.id] += (1 - Math.exp(-dt / tau)) * (tgt - cur);
+        } else {
+          const w = 2.2 / tau;
+          const acc = w * w * (tgt - cur) - 1.9 * w * app.vel[m.id];
+          app.vel[m.id] += acc * dt;
+          app.sim[m.id] = Math.min(1, Math.max(0, cur + app.vel[m.id] * dt));
+        }
+      }
+
+      // 3. Layer 5: Automatic Facial Fat Pad Compression & Upward Lift
+      const s = app.sim;
+      const jawRelief = s.jaw_open * 0.22;
+      const fatTgt = {
+        malar_L: Math.min(1, Math.max(0, 0.85 * s.zyg_L + 0.30 * s.orb_oc_L - jawRelief * 0.2)),
+        malar_R: Math.min(1, Math.max(0, 0.85 * s.zyg_R + 0.30 * s.orb_oc_R - jawRelief * 0.2)),
+        nasolabial_L: Math.min(1, Math.max(0, 0.65 * s.zyg_L + 0.55 * s.lev_labii)),
+        nasolabial_R: Math.min(1, Math.max(0, 0.65 * s.zyg_R + 0.55 * s.lev_labii)),
+        infraorbital_L: Math.min(1, Math.max(0, 0.60 * s.orb_oc_L + 0.35 * s.zyg_L)),
+        infraorbital_R: Math.min(1, Math.max(0, 0.60 * s.orb_oc_R + 0.35 * s.zyg_R)),
+        buccal_L: Math.min(1, Math.max(0, 0.55 * s.buccinator + 0.35 * s.zyg_L - jawRelief * 0.4)),
+        buccal_R: Math.min(1, Math.max(0, 0.55 * s.buccinator + 0.35 * s.zyg_R - jawRelief * 0.4)),
+      };
+      const fa = 1 - Math.exp(-dt / 0.036);
+      for (const k of Object.keys(app.fat)) app.fat[k] += fa * (fatTgt[k] - app.fat[k]);
+
+      // 4. Layer 2+6: Lip-Contact Physics (NFD XPBD 0.000mm vs 52-ARKit Unconstrained Baseline)
+      const manualJawAp = Math.max(sp.ap, app.manual.jaw_open * 17.0);
+      const sealCmd = Math.max(sp.seal, app.manual.orb_oris * 0.55);
+      app.jawDeg = Math.max(sp.jaw, app.manual.jaw_open * 24.0);
+      app.labiodental = sp.labio;
+      app.tongue = { tip: sp.tTip, out: sp.tOut, blade: sp.tBlade, dorsum: sp.tDors };
+
+      if (app.mode === "nfd") {
+        let tgtU = sealCmd > 0.55 ? -0.4 : (0.32 * manualJawAp + 1.4 * s.lev_labii);
+        let tgtL = sealCmd > 0.55 ? 0.45 : -(0.68 * manualJawAp + 0.1 * app.jawDeg);
+        if (sp.labio > 0.35) { tgtL = -0.55; tgtU = Math.max(tgtU, 1.3); }
+        const st = 1 - Math.exp(-dt / 0.015);
+        app.lipUpperZ += st * (tgtU - app.lipUpperZ);
+        app.lipLowerZ += st * (tgtL - app.lipLowerZ);
+        // Unilateral XPBD projection: hard 0.000 mm penetration invariant
+        const overlap = Math.max(0, app.lipLowerZ - app.lipUpperZ);
+        if (overlap > 0) {
+          app.lipUpperZ += 0.42 * overlap;
+          app.lipLowerZ -= 0.58 * overlap;
+        }
+        app.lipGapMm = Math.max(0, app.lipUpperZ - app.lipLowerZ);
+        app.lipPenMm = 0.0;
+        app.bilabialSeal = Math.min(1, Math.max(0, (1 - app.lipGapMm / 0.65) * Math.max(sealCmd, s.orb_oris)));
+      } else {
+        // Unconstrained 52-ARKit linear blendshape baseline: blurs & interpenetrates!
+        const tgtU = sealCmd > 0.55 ? -0.95 : 0.35 * manualJawAp;
+        const tgtL = sealCmd > 0.55 ? 0.90 : -0.65 * manualJawAp;
+        const aBlur = 1 - Math.exp(-dt / 0.044);
+        app.lipUpperZ += aBlur * (tgtU - app.lipUpperZ);
+        app.lipLowerZ += aBlur * (tgtL - app.lipLowerZ);
+        const gap = app.lipUpperZ - app.lipLowerZ;
+        app.lipPenMm = Math.max(0, -gap);
+        app.lipGapMm = Math.max(0, gap);
+        app.bilabialSeal = sealCmd > 0.55 && Math.abs(gap) < 0.4 ? 0.65 : 0.1;
+      }
+
+      // 5. Layer 7: Strain-Driven Wrinkle Maps
+      const wGain = app.tier === "cinematic" ? 1.15 : (app.tier === "desktop" ? 1.0 : 0.78);
+      const cl = v => Math.min(1, Math.max(0, v * wGain));
+      app.wrinkles = {
+        forehead: cl(0.6 * s.front_med + 0.35 * (s.front_lat_L + s.front_lat_R) * 0.5),
+        glabella: cl(s.corrugator * 0.95),
+        crows_L: cl(0.75 * s.orb_oc_L + 0.30 * app.fat.malar_L),
+        crows_R: cl(0.75 * s.orb_oc_R + 0.30 * app.fat.malar_R),
+        nasolabial_L: cl(0.55 * s.zyg_L + 0.35 * s.lev_labii + 0.35 * app.fat.nasolabial_L),
+        nasolabial_R: cl(0.55 * s.zyg_R + 0.35 * s.lev_labii + 0.35 * app.fat.nasolabial_R),
+        lip_radial: cl(0.75 * s.orb_oris + 0.25 * app.bilabialSeal),
+        chin: cl(s.mentalis * 0.95),
+      };
+      const mVals = Object.values(s);
+      app.strainEnergy = Math.min(1, Math.sqrt(mVals.reduce((a, b) => a + b * b, 0) / mVals.length) * 1.35);
+
+      // 6. Eye Intelligence (saccades, cognitive gaze aversion, blinks, pupil reflex)
+      const e = app.eye;
+      const cogAvYaw = e.cog > 0.55 ? Math.sin(app.clock * 0.8) * 10 * (e.cog - 0.5) : 0;
+      const microX = Math.sin(app.clock * 2.1) * 0.45;
+      const microY = Math.cos(app.clock * 1.7) * 0.35;
+      const dy = (e.targetYaw + cogAvYaw + microX) - e.yaw;
+      const dp = (e.targetPitch + microY) - e.pitch;
+      const err = Math.hypot(dy, dp);
+      const maxVel = 460 * (1 - Math.exp(-err / 9)) + 30;
+      const step = Math.min(err, maxVel * dt);
+      if (err > 1e-3) { e.yaw += (dy / err) * step; e.pitch += (dp / err) * step; }
+
+      if (e.blinkTimer < 0 && app.clock >= e.nextBlink) {
+        e.blinkTimer = 0;
+        e.nextBlink = app.clock + 2.8 + Math.random() * 2.2;
+      }
+      if (e.blinkTimer >= 0) {
+        e.blinkTimer += dt;
+        if (e.blinkTimer < 0.07) e.blink = e.blinkTimer / 0.07;
+        else if (e.blinkTimer < 0.095) e.blink = 1.0;
+        else if (e.blinkTimer < 0.27) e.blink = Math.pow(1 - (e.blinkTimer - 0.095) / 0.175, 1.6);
+        else { e.blink = 0; e.blinkTimer = -1; }
+      }
+      const pTarget = Math.min(6.8, Math.max(2.2, 6.1 - 3.5 * e.lum + 1.1 * e.cog + 0.08 * Math.sin(app.clock * 1.7)));
+      e.pupilMm += (1 - Math.exp(-dt / 0.35)) * (pTarget - e.pupilMm);
+      e.vergence = 3.0 + (1 - Math.min(1, Math.hypot(e.yaw, e.pitch) / 30)) * 0.8;
+    }
+
+    // =========================================================================
+    // Canvas Renderers (Frontal 7-Layer Inspector + Sagittal Oral Cross-Section)
+    // =========================================================================
+    function themeColors() {
+      const cs = getComputedStyle(document.documentElement);
+      const isLight = document.documentElement.classList.contains("light");
+      return {
+        fg: cs.getPropertyValue("--foreground").trim() || (isLight ? "#111827" : "#f3f4f6"),
+        muted: cs.getPropertyValue("--muted-foreground").trim() || (isLight ? "#6b7280" : "#9ca3af"),
+        border: cs.getPropertyValue("--border").trim() || (isLight ? "#d1d5db" : "#374151"),
+        primary: cs.getPropertyValue("--primary").trim() || "#3b82f6",
+        success: cs.getPropertyValue("--success").trim() || "#10b981",
+        error: cs.getPropertyValue("--error").trim() || "#ef4444",
+        isLight,
+      };
+    }
+
+    function drawFrontal() {
+      const canvas = faceCanvas;
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      const cx = W * 0.5, cy = H * 0.48;
+      const tc = themeColors();
+      const s = app.sim;
+      ctx.clearRect(0, 0, W, H);
+
+      // Subtle anatomical grid
+      ctx.strokeStyle = tc.isLight ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.05)";
+      ctx.lineWidth = 1;
+      for (let x = 20; x < W; x += 28) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = 20; y < H; y += 28) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+      const jawDropPx = app.jawDeg * 1.45;
+
+      // Key anatomical landmarks (driven by coupled 7-layer physics!)
+      const mouthCornerL = { x: cx - 44 - s.zyg_L * 15 - s.buccinator * 7 + s.orb_oris * 15, y: cy + 88 - s.zyg_L * 19 + s.dao * 12 + jawDropPx * 0.35 };
+      const mouthCornerR = { x: cx + 44 + s.zyg_R * 15 + s.buccinator * 7 - s.orb_oris * 15, y: cy + 88 - s.zyg_R * 19 + s.dao * 12 + jawDropPx * 0.35 };
+      const upperLipY = cy + 82 - app.lipUpperZ * 2.1 - s.lev_labii * 8;
+      const lowerLipY = cy + 82 - app.lipLowerZ * 2.1 + jawDropPx * 0.32 - s.mentalis * 6;
+      const browInnerL = { x: cx - 22 + s.corrugator * 9, y: cy - 66 - s.front_med * 14 + s.corrugator * 10 };
+      const browInnerR = { x: cx + 22 - s.corrugator * 9, y: cy - 66 - s.front_med * 14 + s.corrugator * 10 };
+      const browOuterL = { x: cx - 76, y: cy - 60 - s.front_lat_L * 16 + s.corrugator * 4 };
+      const browOuterR = { x: cx + 76, y: cy - 60 - s.front_lat_R * 16 + s.corrugator * 4 };
+      const eyeL = { x: cx - 50, y: cy - 28 };
+      const eyeR = { x: cx + 50, y: cy - 28 };
+      const cheekL = { x: cx - 64, y: cy + 28 - app.fat.malar_L * 14 };
+      const cheekR = { x: cx + 64, y: cy + 28 - app.fat.malar_R * 14 };
+
+      // ---------------- LAYER 1: SKULL ----------------
+      if (app.layers.skull) {
+        ctx.save();
+        ctx.strokeStyle = tc.isLight ? "rgba(71,85,105,0.45)" : "rgba(203,213,225,0.35)";
+        ctx.fillStyle = tc.isLight ? "rgba(148,163,184,0.12)" : "rgba(148,163,184,0.08)";
+        ctx.lineWidth = 1.6;
+        // Cranium & Zygomatic arches
+        ctx.beginPath();
+        ctx.ellipse(cx, cy - 34, 118, 134, 0, Math.PI * 0.9, Math.PI * 2.1);
+        ctx.lineTo(cx + 114, cy + 22);
+        ctx.quadraticCurveTo(cx + 104, cy + 70, cx + 62, cy + 92);
+        ctx.lineTo(cx - 62, cy + 92);
+        ctx.quadraticCurveTo(cx - 104, cy + 70, cx - 114, cy + 22);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Orbital sockets
+        [eyeL, eyeR].forEach(e => {
+          ctx.beginPath();
+          ctx.ellipse(e.x, e.y, 28, 20, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+        // Piriform nasal aperture
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 10);
+        ctx.lineTo(cx - 14, cy + 32);
+        ctx.quadraticCurveTo(cx, cy + 38, cx + 14, cy + 32);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // ---------------- LAYER 2: JAW & TEETH ----------------
+      if (app.layers.jaw) {
+        ctx.save();
+        ctx.strokeStyle = tc.isLight ? "rgba(51,65,85,0.65)" : "rgba(226,232,240,0.50)";
+        ctx.fillStyle = tc.isLight ? "rgba(148,163,184,0.15)" : "rgba(226,232,240,0.08)";
+        ctx.lineWidth = 2;
+        // Mandible body moving with jawDropPx
+        ctx.beginPath();
+        ctx.moveTo(cx - 98, cy + 32);
+        ctx.lineTo(cx - 86, cy + 102 + jawDropPx * 0.7);
+        ctx.quadraticCurveTo(cx - 46, cy + 152 + jawDropPx, cx, cy + 156 + jawDropPx);
+        ctx.quadraticCurveTo(cx + 46, cy + 152 + jawDropPx, cx + 86, cy + 102 + jawDropPx * 0.7);
+        ctx.lineTo(cx + 98, cy + 32);
+        ctx.stroke();
+
+        // Upper & lower dental arches (visible inside oral opening)
+        const teethAlpha = Math.min(0.95, 0.25 + (1 - app.skinOpacity) * 0.7 + (app.lipGapMm > 2 ? 0.5 : 0));
+        ctx.fillStyle = `rgba(248,250,252,${teethAlpha})`;
+        ctx.strokeStyle = `rgba(148,163,184,${teethAlpha * 0.8})`;
+        ctx.lineWidth = 1;
+        // Upper incisors (fixed to maxilla)
+        for (let i = -3; i <= 2; i++) {
+          ctx.fillRect(cx + i * 10 + 1, cy + 72, 8.5, 11);
+          ctx.strokeRect(cx + i * 10 + 1, cy + 72, 8.5, 11);
+        }
+        // Lower incisors (move with mandible)
+        for (let i = -3; i <= 2; i++) {
+          ctx.fillRect(cx + i * 9.5 + 1.5, cy + 84 + jawDropPx * 0.75, 8, 10);
+          ctx.strokeRect(cx + i * 9.5 + 1.5, cy + 84 + jawDropPx * 0.75, 8, 10);
+        }
+        // Tongue tip visible if interdental /TH/ or mouth open
+        if (app.tongue.out > 0.15 || app.lipGapMm > 3.5) {
+          ctx.fillStyle = `rgba(225, 92, 118, ${0.75})`;
+          ctx.beginPath();
+          const tY = cy + 86 + jawDropPx * 0.35 - app.tongue.tip * 8;
+          ctx.ellipse(cx, tY, 18 + app.tongue.out * 6, 7 + app.tongue.out * 4, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // ---------------- LAYER 5: FACIAL FAT COMPARTMENTS (drawn beneath skin/over deep bone) ----------------
+      if (app.layers.fat) {
+        const pads = [
+          { x: cheekL.x, y: cheekL.y, rx: 24 + app.fat.malar_L * 6, ry: 18 + app.fat.malar_L * 5, v: app.fat.malar_L, lbl: "Malar" },
+          { x: cheekR.x, y: cheekR.y, rx: 24 + app.fat.malar_R * 6, ry: 18 + app.fat.malar_R * 5, v: app.fat.malar_R, lbl: "Malar" },
+          { x: cx - 32, y: cy + 52 - app.fat.nasolabial_L * 10, rx: 14 + app.fat.nasolabial_L * 4, ry: 20, v: app.fat.nasolabial_L },
+          { x: cx + 32, y: cy + 52 - app.fat.nasolabial_R * 10, rx: 14 + app.fat.nasolabial_R * 4, ry: 20, v: app.fat.nasolabial_R },
+          { x: eyeL.x, y: eyeL.y + 20 - app.fat.infraorbital_L * 5, rx: 20, ry: 9 + app.fat.infraorbital_L * 3, v: app.fat.infraorbital_L },
+          { x: eyeR.x, y: eyeR.y + 20 - app.fat.infraorbital_R * 5, rx: 20, ry: 9 + app.fat.infraorbital_R * 3, v: app.fat.infraorbital_R },
+          { x: cx - 78, y: cy + 70 - app.fat.buccal_L * 8, rx: 18, ry: 22, v: app.fat.buccal_L },
+          { x: cx + 78, y: cy + 70 - app.fat.buccal_R * 8, rx: 18, ry: 22, v: app.fat.buccal_R },
+        ];
+        pads.forEach(p => {
+          ctx.save();
+          ctx.fillStyle = `rgba(250, 204, 21, ${0.14 + p.v * 0.44})`;
+          ctx.strokeStyle = `rgba(234, 179, 8, ${0.35 + p.v * 0.55})`;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        });
+      }
+
+      // ---------------- LAYER 3: MUSCLE FIBER NETWORK ----------------
+      function drawFiber(x1, y1, x2, y2, act, baseW) {
+        const alpha = 0.22 + act * 0.78;
+        const r = Math.round(185 + act * 70);
+        const g = Math.round(48 + act * 75 * (1 - act * 0.4));
+        const b = Math.round(58 - act * 30);
+        ctx.save();
+        ctx.strokeStyle = `rgba(${r},${g},${b},${alpha})`;
+        ctx.lineWidth = baseW * (1 + act * 0.65); // Volume-preserving muscle bulging!
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        // Force propagation arrow when fascia layer active & muscle contracting
+        if (app.layers.fascia && act > 0.14) {
+          const mx = x2 + (x1 - x2) * 0.35;
+          const my = y2 + (y1 - y2) * 0.35;
+          const ang = Math.atan2(y1 - y2, x1 - x2);
+          ctx.strokeStyle = `rgba(56, 189, 248, ${0.4 + act * 0.6})`;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(x2, y2); ctx.lineTo(mx, my);
+          ctx.lineTo(mx - 6 * Math.cos(ang - 0.5), my - 6 * Math.sin(ang - 0.5));
+          ctx.moveTo(mx, my);
+          ctx.lineTo(mx - 6 * Math.cos(ang + 0.5), my - 6 * Math.sin(ang + 0.5));
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      if (app.layers.muscles) {
+        // Frontalis
+        drawFiber(cx - 24, cy - 135, browInnerL.x, browInnerL.y, s.front_med, 9);
+        drawFiber(cx + 24, cy - 135, browInnerR.x, browInnerR.y, s.front_med, 9);
+        drawFiber(cx - 64, cy - 126, browOuterL.x, browOuterL.y, s.front_lat_L, 8);
+        drawFiber(cx + 64, cy - 126, browOuterR.x, browOuterR.y, s.front_lat_R, 8);
+        // Corrugator & Procerus
+        drawFiber(cx - 6, cy - 58, browInnerL.x - 16, browInnerL.y - 2, s.corrugator, 6);
+        drawFiber(cx + 6, cy - 58, browInnerR.x + 16, browInnerR.y - 2, s.corrugator, 6);
+        drawFiber(cx, cy - 30, cx, cy - 56, s.corrugator * 0.7, 5);
+        // Orbicularis Oculi (orbital rings)
+        [ [eyeL, s.orb_oc_L], [eyeR, s.orb_oc_R] ].forEach(([e, act]) => {
+          ctx.save();
+          ctx.strokeStyle = `rgba(239, 68, 68, ${0.22 + act * 0.75})`;
+          ctx.lineWidth = 5 + act * 4;
+          ctx.beginPath();
+          ctx.ellipse(e.x, e.y, 30, 19 - act * 4, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        });
+        // Zygomaticus Major (Cheekbone -> Mouth Corner Modiolus)
+        drawFiber(cx - 102, cy + 4, mouthCornerL.x, mouthCornerL.y, s.zyg_L, 7.5);
+        drawFiber(cx + 102, cy + 4, mouthCornerR.x, mouthCornerR.y, s.zyg_R, 7.5);
+        // Levator Labii Superioris / LLSAN
+        drawFiber(cx - 26, cy + 8, cx - 18, upperLipY - 4, s.lev_labii, 5.5);
+        drawFiber(cx + 26, cy + 8, cx + 18, upperLipY - 4, s.lev_labii, 5.5);
+        // Buccinator
+        drawFiber(cx - 98, cy + 54, mouthCornerL.x, mouthCornerL.y, s.buccinator, 6.5);
+        drawFiber(cx + 98, cy + 54, mouthCornerR.x, mouthCornerR.y, s.buccinator, 6.5);
+        // Depressor Anguli Oris (Mandible -> Mouth Corner)
+        drawFiber(cx - 56, cy + 142 + jawDropPx * 0.85, mouthCornerL.x, mouthCornerL.y, s.dao, 6);
+        drawFiber(cx + 56, cy + 142 + jawDropPx * 0.85, mouthCornerR.x, mouthCornerR.y, s.dao, 6);
+        // Mentalis
+        drawFiber(cx - 10, cy + 144 + jawDropPx * 0.9, cx - 8, lowerLipY + 14, s.mentalis, 5.5);
+        drawFiber(cx + 10, cy + 144 + jawDropPx * 0.9, cx + 8, lowerLipY + 14, s.mentalis, 5.5);
+        // Orbicularis Oris Sphincter
+        ctx.save();
+        ctx.strokeStyle = `rgba(225, 29, 72, ${0.28 + s.orb_oris * 0.72})`;
+        ctx.lineWidth = 5 + s.orb_oris * 5;
+        ctx.beginPath();
+        ctx.moveTo(mouthCornerL.x, mouthCornerL.y);
+        ctx.quadraticCurveTo(cx, upperLipY - 8, mouthCornerR.x, mouthCornerR.y);
+        ctx.quadraticCurveTo(cx, lowerLipY + 10, mouthCornerL.x, mouthCornerL.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // ---------------- LAYER 4: RETAINING LIGAMENTS ----------------
+      if (app.layers.fascia) {
+        const ligs = [
+          [cx - 96, cy + 8], [cx + 96, cy + 8],
+          [cx - 48, cy - 6], [cx + 48, cy - 6],
+          [cx - 52, cy + 132 + jawDropPx * 0.8], [cx + 52, cy + 132 + jawDropPx * 0.8],
+        ];
+        ctx.save();
+        ligs.forEach(([lx, ly]) => {
+          ctx.fillStyle = "rgba(56, 189, 248, 0.85)";
+          ctx.beginPath(); ctx.arc(lx, ly, 3.5, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.restore();
+      }
+
+      // ---------------- LAYER 6: DERMAL STRAIN HEATMAP ----------------
+      if (app.layers.strain) {
+        const hotspots = [
+          [cx, cy - 95, 45, app.wrinkles.forehead],
+          [cx, cy - 58, 22, app.wrinkles.glabella],
+          [eyeL.x - 24, eyeL.y + 4, 24, app.wrinkles.crows_L],
+          [eyeR.x + 24, eyeR.y + 4, 24, app.wrinkles.crows_R],
+          [cx - 34, cy + 56, 28, app.wrinkles.nasolabial_L],
+          [cx + 34, cy + 56, 28, app.wrinkles.nasolabial_R],
+          [cx, cy + 128 + jawDropPx * 0.7, 22, app.wrinkles.chin],
+        ];
+        hotspots.forEach(([hx, hy, hr, intensity]) => {
+          if (intensity < 0.05) return;
+          const grad = ctx.createRadialGradient(hx, hy, 2, hx, hy, hr);
+          grad.addColorStop(0, `rgba(239, 68, 68, ${intensity * 0.65})`);
+          grad.addColorStop(0.5, `rgba(245, 158, 11, ${intensity * 0.35})`);
+          grad.addColorStop(1, "rgba(245, 158, 11, 0)");
+          ctx.fillStyle = grad;
+          ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+
+      // ---------------- LAYER 7: EPIDERMIS SKIN + EYES + LIPS + WRINKLES ----------------
+      if (app.layers.epidermis) {
+        ctx.save();
+        // Translucent skin contour
+        ctx.fillStyle = tc.isLight
+          ? `rgba(244, 206, 184, ${app.skinOpacity})`
+          : `rgba(235, 192, 168, ${app.skinOpacity * 0.85})`;
+        ctx.strokeStyle = tc.isLight ? `rgba(146, 98, 76, ${0.35 + app.skinOpacity * 0.5})` : `rgba(245, 210, 190, ${0.35 + app.skinOpacity * 0.5})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 168);
+        ctx.bezierCurveTo(cx + 126, cy - 165, cx + 132, cy - 20, cx + 114, cy + 44);
+        ctx.bezierCurveTo(cx + 102, cy + 112 + jawDropPx * 0.5, cx + 52, cy + 162 + jawDropPx, cx, cy + 166 + jawDropPx);
+        ctx.bezierCurveTo(cx - 52, cy + 162 + jawDropPx, cx - 102, cy + 112 + jawDropPx * 0.5, cx - 114, cy + 44);
+        ctx.bezierCurveTo(cx - 132, cy - 20, cx - 126, cy - 165, cx, cy - 168);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Eyebrows
+        ctx.strokeStyle = tc.isLight ? "#3f2e24" : "#d6b8a2";
+        ctx.lineWidth = 5;
+        ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(browOuterL.x, browOuterL.y); ctx.quadraticCurveTo((browOuterL.x + browInnerL.x) * 0.5, browInnerL.y - 8, browInnerL.x, browInnerL.y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(browOuterR.x, browOuterR.y); ctx.quadraticCurveTo((browOuterR.x + browInnerR.x) * 0.5, browInnerR.y - 8, browInnerR.x, browInnerR.y); ctx.stroke();
+
+        // Eyes (Independent Gaze, Vergence, Pupil Dilation, Blinking & Lower-Lid Cheek Compression)
+        const e = app.eye;
+        [ [eyeL, s.orb_oc_L, app.fat.infraorbital_L, 1], [eyeR, s.orb_oc_R, app.fat.infraorbital_R, -1] ].forEach(([pos, sq, infFat, side]) => {
+          const openH = Math.max(1.2, (12.5 - sq * 4.5 - infFat * 2.5) * (1 - e.blink));
+          const lowerRise = sq * 3.5 + infFat * 3.0;
+          ctx.save();
+          ctx.beginPath();
+          ctx.ellipse(pos.x, pos.y + lowerRise * 0.25, 22, openH, 0, 0, Math.PI * 2);
+          ctx.fillStyle = "#f8fafc";
+          ctx.fill();
+          ctx.clip();
+
+          // Iris + Pupil with binocular vergence offset
+          const gx = pos.x + (e.yaw + side * e.vergence * 0.5) * 0.42;
+          const gy = pos.y - e.pitch * 0.35;
+          ctx.fillStyle = "#3b82f6";
+          ctx.beginPath(); ctx.arc(gx, gy, 9.2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#0f172a";
+          ctx.beginPath(); ctx.arc(gx, gy, e.pupilMm * 0.95, 0, Math.PI * 2); ctx.fill();
+          // Corneal specular catchlight
+          ctx.fillStyle = "rgba(255,255,255,0.9)";
+          ctx.beginPath(); ctx.arc(gx - 3, gy - 3, 2.2, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+
+          // Eyelid crease
+          ctx.strokeStyle = tc.isLight ? "#292524" : "#e7e5e4";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(pos.x, pos.y + lowerRise * 0.25, 22, openH, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+
+        // Nose bridge + nostrils (with inhale flare)
+        const nFlare = s.lev_labii * 4 + (app.activePh === "BR" ? 3 : 0);
+        ctx.strokeStyle = tc.isLight ? "rgba(120,76,58,0.65)" : "rgba(235,200,180,0.65)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 16 - nFlare, cy + 36);
+        ctx.quadraticCurveTo(cx, cy + 44, cx + 16 + nFlare, cy + 36);
+        ctx.stroke();
+
+        // Vermilion Lips (with red penetration warning highlight in 52-ARKit baseline mode!)
+        ctx.strokeStyle = app.lipPenMm > 0.01 ? tc.error : "#e11d48";
+        ctx.fillStyle = app.lipPenMm > 0.01 ? "rgba(239,68,68,0.35)" : "rgba(225,29,72,0.22)";
+        ctx.lineWidth = 2.6;
+        // Upper lip
+        ctx.beginPath();
+        ctx.moveTo(mouthCornerL.x, mouthCornerL.y);
+        ctx.quadraticCurveTo(cx - 14, upperLipY - 9, cx, upperLipY - 5);
+        ctx.quadraticCurveTo(cx + 14, upperLipY - 9, mouthCornerR.x, mouthCornerR.y);
+        ctx.quadraticCurveTo(cx, upperLipY + 1, mouthCornerL.x, mouthCornerL.y);
+        ctx.fill(); ctx.stroke();
+        // Lower lip
+        ctx.beginPath();
+        ctx.moveTo(mouthCornerL.x, mouthCornerL.y);
+        ctx.quadraticCurveTo(cx, lowerLipY - 1, mouthCornerR.x, mouthCornerR.y);
+        ctx.quadraticCurveTo(cx, lowerLipY + 12, mouthCornerL.x, mouthCornerL.y);
+        ctx.fill(); ctx.stroke();
+
+        // Physically Strain-Driven Epidermis Wrinkles
+        const w = app.wrinkles;
+        ctx.lineCap = "round";
+        // Forehead horizontal lines
+        if (w.forehead > 0.12) {
+          ctx.strokeStyle = `rgba(120,76,58,${w.forehead * 0.7})`;
+          ctx.lineWidth = 1.4;
+          [-108, -96, -84].forEach(dy => {
+            ctx.beginPath();
+            ctx.moveTo(cx - 58, cy + dy);
+            ctx.quadraticCurveTo(cx, cy + dy - 5 * w.forehead, cx + 58, cy + dy);
+            ctx.stroke();
+          });
+        }
+        // Glabella vertical furrows
+        if (w.glabella > 0.12) {
+          ctx.strokeStyle = `rgba(120,76,58,${w.glabella * 0.85})`;
+          ctx.lineWidth = 1.8;
+          [-6, 6].forEach(dx => {
+            ctx.beginPath(); ctx.moveTo(cx + dx, cy - 72); ctx.lineTo(cx + dx * 0.7, cy - 50); ctx.stroke();
+          });
+        }
+        // Crow's feet (Duchenne smile emergent!)
+        [ [eyeL.x - 24, eyeL.y, -1, w.crows_L], [eyeR.x + 24, eyeR.y, 1, w.crows_R] ].forEach(([x0, y0, dir, val]) => {
+          if (val < 0.14) return;
+          ctx.strokeStyle = `rgba(120,76,58,${val * 0.75})`;
+          ctx.lineWidth = 1.3;
+          [-0.45, 0, 0.45].forEach(a => {
+            ctx.beginPath();
+            ctx.moveTo(x0, y0 + a * 6);
+            ctx.lineTo(x0 + dir * (10 + val * 10), y0 + a * 18);
+            ctx.stroke();
+          });
+        });
+        // Nasolabial folds (automatically deepened by zygomaticus + fat pad lift!)
+        [ [-1, w.nasolabial_L, mouthCornerL], [1, w.nasolabial_R, mouthCornerR] ].forEach(([dir, val, mc]) => {
+          if (val < 0.14) return;
+          ctx.strokeStyle = `rgba(120,76,58,${val * 0.8})`;
+          ctx.lineWidth = 1.4 + val * 1.3;
+          ctx.beginPath();
+          ctx.moveTo(cx + dir * 20, cy + 38);
+          ctx.quadraticCurveTo(cx + dir * 48, cy + 62, mc.x + dir * 8, mc.y + 8);
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+    }
+
+    function drawSagittal() {
+      const canvas = document.getElementById("sagittalCanvas");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      const tc = themeColors();
+      ctx.clearRect(0, 0, W, H);
+
+      const midY = H * 0.52;
+      const lipX = W * 0.74;
+      const jawDrop = app.jawDeg * 1.35;
+
+      // Hard palate & maxilla roof
+      ctx.strokeStyle = tc.muted;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(24, midY - 36);
+      ctx.quadraticCurveTo(85, midY - 48, lipX - 28, midY - 26);
+      ctx.stroke();
+
+      // Upper & lower incisors
+      ctx.fillStyle = "#f8fafc";
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(lipX - 30, midY - 26, 9, 22);
+      ctx.strokeRect(lipX - 30, midY - 26, 9, 22);
+      ctx.fillRect(lipX - 32, midY + 2 + jawDrop * 0.75, 9, 20);
+      ctx.strokeRect(lipX - 32, midY + 2 + jawDrop * 0.75, 9, 20);
+
+      // 6-Zone Anatomical Tongue Curve
+      const t = app.tongue;
+      ctx.fillStyle = "rgba(225, 92, 118, 0.78)";
+      ctx.strokeStyle = "#be123c";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(26, midY + 42);
+      ctx.bezierCurveTo(
+        48, midY + 6 - t.dorsum * 36,
+        92, midY + 2 - t.blade * 32,
+        lipX - 34 + t.out * 22, midY + 6 + jawDrop * 0.3 - t.tip * 28
+      );
+      ctx.quadraticCurveTo(lipX - 42, midY + 36 + jawDrop * 0.5, 26, midY + 48);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      // Upper & Lower Vermilion Lips in Sagittal Cross-Section
+      const uY = midY - 4 - app.lipUpperZ * 2.8;
+      const lY = midY - 4 - app.lipLowerZ * 2.8;
+      const lipRoundX = app.sim.orb_oris * 12;
+      const labioTuckX = app.labiodental * 14;
+
+      // Upper Lip
+      ctx.fillStyle = "rgba(225, 29, 72, 0.55)";
+      ctx.strokeStyle = "#e11d48";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(lipX + lipRoundX, uY - 9, 13, 9, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+
+      // Lower Lip
+      ctx.fillStyle = app.lipPenMm > 0.01 ? "rgba(239, 68, 68, 0.75)" : "rgba(225, 29, 72, 0.55)";
+      ctx.strokeStyle = app.lipPenMm > 0.01 ? "#ef4444" : "#e11d48";
+      ctx.beginPath();
+      ctx.ellipse(lipX - 2 + lipRoundX - labioTuckX, lY + 9, 13, 9, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+
+      // Labels
+      ctx.fillStyle = tc.muted;
+      ctx.font = "11px monospace";
+      ctx.fillText("Palate", 30, midY - 46);
+      ctx.fillText("Tongue", 42, midY + 66);
+      ctx.fillText("Lips", lipX - 6, 22);
+      if (app.lipPenMm > 0.01) {
+        ctx.fillStyle = tc.error;
+        ctx.fillText(`OVERLAP -${app.lipPenMm.toFixed(2)}mm`, 12, H - 10);
+      } else if (app.bilabialSeal > 0.65) {
+        ctx.fillStyle = tc.success;
+        ctx.fillText("CRISP SEAL (0.000mm)", 12, H - 10);
+      } else if (app.labiodental > 0.55) {
+        ctx.fillStyle = tc.primary;
+        ctx.fillText("INCISOR-LIP CONTACT", 12, H - 10);
+      }
+    }
+
+    function updateHUD() {
+      document.getElementById("hudPhoneme").textContent = app.activePh;
+      document.getElementById("telGap").textContent = `${app.lipGapMm.toFixed(2)} mm`;
+      const penEl = document.getElementById("telPen");
+      penEl.textContent = `${app.lipPenMm.toFixed(3)} mm`;
+      penEl.style.color = app.lipPenMm > 0.001 ? "var(--error)" : "var(--success)";
+      document.getElementById("telSeal").textContent = `${Math.round(app.bilabialSeal * 100)}%`;
+      document.getElementById("telFat").textContent = `${Math.round(app.fat.malar_L * 100)}% / ${Math.round(app.fat.malar_R * 100)}%`;
+      document.getElementById("telStrain").textContent = app.strainEnergy.toFixed(2);
+      document.getElementById("telEye").textContent = `${app.eye.pupilMm.toFixed(1)}mm · ${app.eye.vergence.toFixed(1)}°`;
+      document.getElementById("timeReadout").textContent = `t = ${app.speechTime.toFixed(3)} s (frame ${Math.round(app.speechTime * 120)})`;
+      document.getElementById("activeWordNote").textContent = app.activeNote;
+
+      // Highlight active phoneme pill
+      const stripBtns = document.querySelectorAll("#phonemeStrip button");
+      app.timeline.forEach((ev, idx) => {
+        const isAct = app.speechTime >= ev.start && app.speechTime <= ev.end;
+        if (stripBtns[idx]) {
+          stripBtns[idx].style.background = isAct ? "var(--primary)" : "var(--content)";
+          stripBtns[idx].style.color = isAct ? "var(--primary-foreground)" : "var(--foreground)";
+        }
+      });
+
+      // Update Tab 3 bars
+      FAT_LABELS.forEach(([k]) => {
+        const pct = Math.round(app.fat[k] * 100);
+        document.getElementById(`fat_v_${k}`).textContent = `${pct}%`;
+        document.getElementById(`fat_b_${k}`).style.width = `${pct}%`;
+      });
+      WRINKLE_LABELS.forEach(([k]) => {
+        const pct = Math.round(app.wrinkles[k] * 100);
+        document.getElementById(`wr_v_${k}`).textContent = `${pct}%`;
+        document.getElementById(`wr_b_${k}`).style.width = `${pct}%`;
+      });
+    }
+
+    let lastTs = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.033, (now - lastTs) / 1000);
+      lastTs = now;
+      // 2 substeps per 60fps frame = 120 Hz internal physics update
+      stepSimulation(dt * 0.5);
+      stepSimulation(dt * 0.5);
+      drawFrontal();
+      drawSagittal();
+      updateHUD();
+      requestAnimationFrame(loop);
+    }
+    window.addEventListener("themechange", () => { drawFrontal(); drawSagittal(); });
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

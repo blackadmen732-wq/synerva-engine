@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>mercelo. Cinematic Anatomy Studio</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-3 sm:p-4 m-0">
+  <div class="max-w-7xl mx-auto space-y-3 min-w-0">
+
+    <!-- Studio Top Bar -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs shrink-0">NFD</div>
+        <div class="min-w-0">
+          <div class="font-semibold text-sm truncate">mercelo. Cinematic Anatomy Studio</div>
+          <div class="text-xs text-[var(--muted-foreground)] truncate">Character-Agnostic Ocular, Ear-Scalp Graph &amp; Video Production Engine</div>
+        </div>
+      </div>
+
+      <!-- Character Switcher -->
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="text-[var(--muted-foreground)]">Character:</span>
+        <div id="charBtns" class="flex rounded-lg border border-[var(--border)] overflow-hidden">
+          <button data-char="mila" class="px-2.5 py-1.5 font-medium transition-colors">Mila</button>
+          <button data-char="marcus" class="px-2.5 py-1.5 font-medium border-l border-[var(--border)] transition-colors">Marcus</button>
+          <button data-char="elena" class="px-2.5 py-1.5 font-medium border-l border-[var(--border)] transition-colors">Elena</button>
+        </div>
+
+        <!-- Pipeline Mode -->
+        <button id="pipelineBtn" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] font-medium transition-colors">
+          Preview · 60 FPS
+        </button>
+      </div>
+    </div>
+
+    <!-- Production Mode Tabs + Blink Behavior Bar -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+        <div id="modeTabs" class="flex overflow-x-auto whitespace-nowrap gap-1.5 text-xs">
+          <button data-mode="automatic" class="px-3 py-1.5 rounded-lg border border-[var(--border)] font-medium">1. Automatic</button>
+          <button data-mode="director" class="px-3 py-1.5 rounded-lg border border-[var(--border)] font-medium">2. Director-Controlled</button>
+          <button data-mode="anatomical" class="px-3 py-1.5 rounded-lg border border-[var(--border)] font-medium">3. Anatomical Editing</button>
+        </div>
+        <div class="text-xs text-[var(--muted-foreground)] font-mono tabular-nums" id="charSpecsReadout">
+          IPD 63mm · Aperture 10.8mm · Ear Mobility 18%
+        </div>
+      </div>
+
+      <!-- 7 Physical Blink / Eye-Closure Triggers -->
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <span class="text-[var(--muted-foreground)] mr-1">Eye Behaviors:</span>
+        <button data-blink="normal" class="blink-btn px-2.5 py-1 rounded-md border border-[var(--border)] hover:opacity-85">Normal Blink</button>
+        <button data-blink="forceful" class="blink-btn px-2.5 py-1 rounded-md border border-[var(--border)] hover:opacity-85">Forceful Closure</button>
+        <button data-blink="squint" class="blink-btn px-2.5 py-1 rounded-md border border-[var(--border)] hover:opacity-85">Sunlight Squint</button>
+        <button data-blink="wink_l" class="blink-btn px-2.5 py-1 rounded-md border border-[var(--border)] hover:opacity-85">Left Wink</button>
+        <button data-blink="laugh" class="blink-btn px-2.5 py-1 rounded-md border border-[var(--border)] hover:opacity-85">Laugh Narrow</button>
+        <button data-blink="down" class="blink-btn px-2.5 py-1 rounded-md border border-[var(--border)] hover:opacity-85">Downward Gaze</button>
+        <button data-blink="startle_prot" class="blink-btn px-2.5 py-1 rounded-md border border-[var(--border)] hover:opacity-85">Startle Slam</button>
+        <button data-blink="startle_wide" class="blink-btn px-2.5 py-1 rounded-md border border-[var(--border)] hover:opacity-85">Startle Wide</button>
+        <button id="resetBtn" class="ml-auto px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] hover:opacity-85">Reset</button>
+      </div>
+    </div>
+
+    <!-- Dual Synchronized Viewports -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      <!-- Left: Character Viewport -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-col gap-2 min-w-0">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span class="font-semibold">Character Viewport</span>
+          <span class="text-[var(--muted-foreground)]">Click / drag canvas to move Gaze Target</span>
+        </div>
+        <div class="relative w-full aspect-[4/3] rounded-lg overflow-hidden border border-[var(--card-border)]">
+          <canvas id="charCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+          <div id="speechOverlay" class="absolute bottom-2 left-2 right-2 text-center text-xs px-2.5 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] opacity-90 pointer-events-none hidden"></div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono tabular-nums">
+          <div class="p-2 rounded-lg border border-[var(--card-border)]">
+            <div class="text-[var(--muted-foreground)]">Gaze Mode</div>
+            <div id="mGazeMode" class="font-semibold">fixation</div>
+          </div>
+          <div class="p-2 rounded-lg border border-[var(--card-border)]">
+            <div class="text-[var(--muted-foreground)]">Pupil / Lid</div>
+            <div id="mPupilLid" class="font-semibold">3.8mm · 10.5mm</div>
+          </div>
+          <div class="p-2 rounded-lg border border-[var(--card-border)]">
+            <div class="text-[var(--muted-foreground)]">Vergence</div>
+            <div id="mVergence" class="font-semibold">2.58°</div>
+          </div>
+          <div class="p-2 rounded-lg border border-[var(--card-border)]">
+            <div class="text-[var(--muted-foreground)]">Head Yaw</div>
+            <div id="mHeadYaw" class="font-semibold">0.0°</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Anatomical Connection Graph Viewport -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-col gap-2 min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span class="font-semibold">Anatomical Viewport (EOM · Galea · Auricular Graph)</span>
+          <div class="flex items-center gap-3 text-[var(--muted-foreground)]">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:var(--chart-1)"></span>Active Muscle</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:var(--chart-2)"></span>Passive Tissue</span>
+          </div>
+        </div>
+        <div class="relative w-full aspect-[4/3] rounded-lg overflow-hidden border border-[var(--card-border)]">
+          <canvas id="anatCanvas" class="w-full h-full block"></canvas>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono tabular-nums">
+          <div class="p-2 rounded-lg border border-[var(--card-border)]">
+            <div class="text-[var(--muted-foreground)]">Galea Tension</div>
+            <div id="mGalea" class="font-semibold">0.00</div>
+          </div>
+          <div class="p-2 rounded-lg border border-[var(--card-border)]">
+            <div class="text-[var(--muted-foreground)]">Ear Shift L/R</div>
+            <div id="mEarShift" class="font-semibold">0.00 / 0.00 mm</div>
+          </div>
+          <div class="p-2 rounded-lg border border-[var(--card-border)]">
+            <div class="text-[var(--muted-foreground)]">Orbital Fat Comp</div>
+            <div id="mOrbFat" class="font-semibold">0.00 mm</div>
+          </div>
+          <div class="p-2 rounded-lg border border-[var(--card-border)]">
+            <div class="text-[var(--muted-foreground)]">Physics Tier</div>
+            <div id="mPhysics" class="font-semibold">60 Hz Adaptive</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Director & Anatomical Controls + 5-Track Cinematic Timeline -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <!-- Sliders Panel -->
+      <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5 text-xs">
+        <div class="font-semibold flex items-center justify-between">
+          <span id="controlsHeader">Director &amp; Environment Controls</span>
+          <span id="behaviorTag" class="font-mono text-[var(--muted-foreground)]">mode: none</span>
+        </div>
+
+        <label class="block space-y-1">
+          <div class="flex justify-between"><span>Sunlight Glare (Photic Squint + Pupil Reflex)</span><span id="vSun" class="font-mono tabular-nums">0%</span></div>
+          <input id="sSun" type="range" min="0" max="100" value="0" class="w-full accent-[var(--primary)]" />
+        </label>
+
+        <label class="block space-y-1">
+          <div class="flex justify-between"><span>Restrained Smile (Internal Effort &gt; Surface)</span><span id="vSmile" class="font-mono tabular-nums">15%</span></div>
+          <input id="sSmile" type="range" min="0" max="100" value="15" class="w-full accent-[var(--primary)]" />
+        </label>
+
+        <label class="block space-y-1">
+          <div class="flex justify-between"><span>Head Turn Yaw (C1–C7 + VOR Stabilization)</span><span id="vYaw" class="font-mono tabular-nums">0°</span></div>
+          <input id="sYaw" type="range" min="-42" max="42" value="0" class="w-full accent-[var(--primary)]" />
+        </label>
+
+        <div id="anatOverrides" class="pt-2 border-t border-[var(--card-border)] space-y-2">
+          <div class="text-[var(--muted-foreground)] font-medium">Anatomical Editing Overrides (Active in Mode 3)</div>
+          <label class="block space-y-1">
+            <div class="flex justify-between"><span>Left Frontalis (Raise Left Brow Only)</span><span id="vBrowL" class="font-mono tabular-nums">0%</span></div>
+            <input id="sBrowL" type="range" min="0" max="100" value="0" class="w-full accent-[var(--primary)]" />
+          </label>
+          <label class="block space-y-1">
+            <div class="flex justify-between"><span>Temporalis Clench (Temple → Galea → Ear)</span><span id="vTemp" class="font-mono tabular-nums">0%</span></div>
+            <input id="sTemp" type="range" min="0" max="100" value="0" class="w-full accent-[var(--primary)]" />
+          </label>
+        </div>
+      </div>
+
+      <!-- 5-Track Cinematic Timeline -->
+      <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-col justify-between gap-2.5 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button id="playBtn" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Play 10s Director Shot</button>
+            <span id="timeReadout" class="font-mono tabular-nums font-semibold">00:00.0 / 00:10.0</span>
+          </div>
+          <span class="text-[var(--muted-foreground)]">Camera → Speak → Restrained Smile → Co-Star Turn → Sun Squint → Left Brow</span>
+        </div>
+
+        <input id="scrubber" type="range" min="0" max="1000" value="0" class="w-full accent-[var(--primary)]" />
+
+        <!-- 5 Production Tracks -->
+        <div class="space-y-1.5 font-mono text-xs">
+          <div class="grid grid-cols-12 items-center gap-2">
+            <span class="col-span-3 text-[var(--muted-foreground)] truncate">Speech</span>
+            <div class="col-span-9 h-5 rounded bg-[var(--background)] border border-[var(--card-border)] relative overflow-hidden">
+              <div class="absolute top-0.5 bottom-0.5 rounded px-1.5 flex items-center truncate text-[var(--primary-foreground)]" style="left:4%;width:30%;background:var(--chart-1)">“Wait, that's amazing!”</div>
+              <div class="absolute top-0.5 bottom-0.5 rounded px-1.5 flex items-center truncate text-[var(--primary-foreground)]" style="left:56%;width:32%;background:var(--chart-1)">“Oh, that's beautiful!”</div>
+              <div class="playhead absolute top-0 bottom-0 w-0.5 bg-[var(--foreground)]"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-12 items-center gap-2">
+            <span class="col-span-3 text-[var(--muted-foreground)] truncate">Gaze</span>
+            <div class="col-span-9 h-5 rounded bg-[var(--background)] border border-[var(--card-border)] relative overflow-hidden">
+              <div class="absolute top-0.5 bottom-0.5 rounded px-1.5 flex items-center truncate text-[var(--primary-foreground)]" style="left:0%;width:40%;background:var(--chart-2)">Camera</div>
+              <div class="absolute top-0.5 bottom-0.5 rounded px-1.5 flex items-center truncate text-[var(--primary-foreground)]" style="left:40%;width:32%;background:var(--chart-3)">Co-Star Marcus</div>
+              <div class="absolute top-0.5 bottom-0.5 rounded px-1.5 flex items-center truncate text-[var(--primary-foreground)]" style="left:72%;width:28%;background:var(--chart-2)">Camera</div>
+              <div class="playhead absolute top-0 bottom-0 w-0.5 bg-[var(--foreground)]"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-12 items-center gap-2">
+            <span class="col-span-3 text-[var(--muted-foreground)] truncate">Blinking / Sun</span>
+            <div class="col-span-9 h-5 rounded bg-[var(--background)] border border-[var(--card-border)] relative overflow-hidden">
+              <div class="absolute top-0.5 bottom-0.5 rounded px-1 flex items-center truncate text-[var(--primary-foreground)]" style="left:24%;width:5%;background:var(--chart-4)">B</div>
+              <div class="absolute top-0.5 bottom-0.5 rounded px-1.5 flex items-center truncate text-[var(--primary-foreground)]" style="left:60%;width:28%;background:var(--chart-4)">Sunlight Photic Squint</div>
+              <div class="playhead absolute top-0 bottom-0 w-0.5 bg-[var(--foreground)]"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-12 items-center gap-2">
+            <span class="col-span-3 text-[var(--muted-foreground)] truncate">Expression</span>
+            <div class="col-span-9 h-5 rounded bg-[var(--background)] border border-[var(--card-border)] relative overflow-hidden">
+              <div class="absolute top-0.5 bottom-0.5 rounded px-1.5 flex items-center truncate text-[var(--primary-foreground)]" style="left:14%;width:30%;background:var(--chart-5)">Restrained Smile</div>
+              <div class="absolute top-0.5 bottom-0.5 rounded px-1.5 flex items-center truncate text-[var(--primary-foreground)]" style="left:72%;width:23%;background:var(--chart-6)">Left Brow Override</div>
+              <div class="playhead absolute top-0 bottom-0 w-0.5 bg-[var(--foreground)]"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-12 items-center gap-2">
+            <span class="col-span-3 text-[var(--muted-foreground)] truncate">Head &amp; Neck</span>
+            <div class="col-span-9 h-5 rounded bg-[var(--background)] border border-[var(--card-border)] relative overflow-hidden">
+              <div class="absolute top-0.5 bottom-0.5 rounded px-1.5 flex items-center truncate text-[var(--primary-foreground)]" style="left:40%;width:32%;background:var(--chart-3)">Turn +32° · C1–C7 + SCM</div>
+              <div class="playhead absolute top-0 bottom-0 w-0.5 bg-[var(--foreground)]"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CHARACTERS = {
+      mila: {
+        name: "Mila", ipdMm: 63, apertureMm: 10.8, earMob: 0.18, jawW: 0.96, browArch: 1.06,
+        skin: "#e8be9e", skinDark: "#c89674", hair: "#3b2720", iris: "#4f6d5a", lip: "#c56b6e"
+      },
+      marcus: {
+        name: "Marcus", ipdMm: 68, apertureMm: 9.6, earMob: 0.12, jawW: 1.12, browArch: 0.90,
+        skin: "#c99672", skinDark: "#9c6d4c", hair: "#221c1a", iris: "#524136", lip: "#9e5c52"
+      },
+      elena: {
+        name: "Elena", ipdMm: 60, apertureMm: 11.2, earMob: 0.26, jawW: 0.92, browArch: 1.12,
+        skin: "#f0cbb0", skinDark: "#d2a284", hair: "#6b472b", iris: "#3f6a8a", lip: "#cf7079"
+      }
+    };
+
+    const state = {
+      charKey: "mila",
+      mode: "anatomical", // automatic | director | anatomical
+      offline: false,
+      playing: false,
+      time: 0,
+      gazeX: 0, // [-1, 1]
+      gazeY: 0, // [-1, 1]
+      gazeZ: 1.4,
+      targetGazeX: 0,
+      targetGazeY: 0,
+      sun: 0,
+      smile: 0.15,
+      headYaw: 0,
+      browL: 0,
+      temporalis: 0,
+      blinkMode: "none",
+      blinkTimer: 0,
+      blinkDur: 0.35,
+      blinkEnv: 0,
+      jawOpen: 0,
+      lipRound: 0,
+      speechText: "",
+      gazeMode: "fixation",
+      autoBlinkCd: 2.8,
+      dragging: false
+    };
+
+    const charCanvas = document.getElementById("charCanvas");
+    const anatCanvas = document.getElementById("anatCanvas");
+    const cCtx = charCanvas.getContext("2d");
+    const aCtx = anatCanvas.getContext("2d");
+
+    function getThemeColors() {
+      const cs = getComputedStyle(document.documentElement);
+      const isLight = document.documentElement.classList.contains("light");
+      return {
+        bg: cs.getPropertyValue("--background").trim() || (isLight ? "#f8fafc" : "#0f172a"),
+        card: cs.getPropertyValue("--card").trim() || (isLight ? "#ffffff" : "#1e293b"),
+        fg: cs.getPropertyValue("--foreground").trim() || (isLight ? "#0f172a" : "#f8fafc"),
+        muted: cs.getPropertyValue("--muted-foreground").trim() || (isLight ? "#64748b" : "#94a3b8"),
+        border: cs.getPropertyValue("--border").trim() || (isLight ? "#e2e8f0" : "#334155"),
+        active: cs.getPropertyValue("--chart-1").trim() || "#f97316",
+        passive: cs.getPropertyValue("--chart-2").trim() || "#06b6d4",
+        accent: cs.getPropertyValue("--chart-3").trim() || "#8b5cf6",
+        warn: cs.getPropertyValue("--chart-4").trim() || "#eab308",
+        isLight
+      };
+    }
+
+    function resizeCanvases() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      for (const cv of [charCanvas, anatCanvas]) {
+        const rect = cv.getBoundingClientRect();
+        cv.width = Math.max(240, Math.round(rect.width * dpr));
+        cv.height = Math.max(180, Math.round(rect.height * dpr));
+      }
+    }
+
+    function smoothEnv(t, a, b, e) {
+      if (t < a || t > b) return 0;
+      const ee = Math.max(Math.min(e, 0.5 * (b - a)), 0.01);
+      if (t < a + ee) { const u = (t - a) / ee; return u * u * (3 - 2 * u); }
+      if (t > b - ee) { const u = (b - t) / ee; return u * u * (3 - 2 * u); }
+      return 1;
+    }
+
+    function applyTimelineAt(t) {
+      // Speech track (active in all modes)
+      if (t >= 0.4 && t <= 3.4) {
+        state.speechText = "“Wait, that's actually amazing!”";
+        const ph = (t - 0.4) * 9.5;
+        state.jawOpen = 0.14 + 0.24 * Math.abs(Math.sin(ph)) * (0.6 + 0.4 * Math.cos(ph * 0.43));
+        state.lipRound = 0.15 + 0.35 * Math.max(0, Math.sin(ph * 0.72));
+      } else if (t >= 5.6 && t <= 8.8) {
+        state.speechText = "“Oh, that's beautiful!”";
+        const ph = (t - 5.6) * 8.5;
+        state.jawOpen = 0.12 + 0.22 * Math.abs(Math.sin(ph));
+        state.lipRound = 0.25 + 0.45 * Math.max(0, Math.cos(ph * 0.65));
+      } else {
+        state.speechText = "";
+        state.jawOpen = 0.02;
+        state.lipRound = 0;
+      }
+
+      // Lighting track (sunlight glare)
+      state.sun = 0.88 * smoothEnv(t, 6.0, 8.8, 0.4);
+
+      if (state.mode === "automatic") {
+        state.targetGazeX = 0;
+        state.targetGazeY = 0;
+        state.smile = state.speechText ? 0.28 : 0.12;
+        state.headYaw = 0;
+        state.browL = 0;
+        if (state.sun > 0.2) { state.blinkMode = "squint"; state.blinkEnv = state.sun * 0.75; }
+        else if (state.blinkTimer <= 0) { state.blinkMode = "none"; state.blinkEnv = 0; }
+      } else {
+        // Director-Controlled + Anatomical Editing
+        const turnEnv = smoothEnv(t, 4.0, 7.2, 0.65);
+        state.headYaw = 32 * turnEnv;
+        state.targetGazeX = turnEnv > 0.15 ? 0.68 : 0.0;
+        state.targetGazeY = 0.02 * turnEnv;
+        state.smile = 0.15 + 0.65 * smoothEnv(t, 1.4, 4.4, 0.8);
+
+        const blinkW = smoothEnv(t, 2.4, 2.7, 0.09);
+        const sqW = smoothEnv(t, 6.2, 8.6, 0.35);
+        if (blinkW > 0.05) { state.blinkMode = "normal"; state.blinkEnv = blinkW; }
+        else if (sqW > 0.05) { state.blinkMode = "squint"; state.blinkEnv = sqW * 0.78; }
+        else { state.blinkMode = "none"; state.blinkEnv = 0; }
+
+        state.browL = state.mode === "anatomical" ? 0.78 * smoothEnv(t, 7.2, 9.4, 0.3) : 0;
+      }
+
+      document.getElementById("sSun").value = Math.round(state.sun * 100);
+      document.getElementById("sSmile").value = Math.round(state.smile * 100);
+      document.getElementById("sYaw").value = Math.round(state.headYaw);
+      document.getElementById("sBrowL").value = Math.round(state.browL * 100);
+      syncSliderLabels();
+    }
+
+    function solveAnatomy(dt) {
+      const ch = CHARACTERS[state.charKey];
+      // Timed manual blink behavior envelope
+      if (!state.playing && state.blinkTimer > 0) {
+        state.blinkTimer -= dt;
+        const u = 1 - Math.max(0, state.blinkTimer) / state.blinkDur;
+        state.blinkEnv = u < 0.3 ? Math.sin(0.5 * Math.PI * (u / 0.3)) : Math.cos(0.5 * Math.PI * ((u - 0.3) / 0.7));
+        if (state.blinkTimer <= 0) { state.blinkMode = "none"; state.blinkEnv = 0; }
+      } else if (!state.playing && state.blinkMode === "none") {
+        // Spontaneous organic blink
+        state.autoBlinkCd -= dt;
+        if (state.autoBlinkCd <= 0) {
+          state.blinkMode = "normal";
+          state.blinkDur = 0.24;
+          state.blinkTimer = 0.24;
+          state.autoBlinkCd = 2.6 + Math.random() * 2.4;
+        }
+      }
+
+      // Smooth gaze & mode detection
+      const dx = state.targetGazeX - state.gazeX;
+      const dy = state.targetGazeY - state.gazeY;
+      const dist = Math.hypot(dx, dy);
+      if (state.dragging && dist > 0.01) state.gazeMode = "smooth_pursuit";
+      else if (dist > 0.14) state.gazeMode = "saccade";
+      else if (Math.abs(state.headYaw) > 12) state.gazeMode = "vor_stabilized";
+      else state.gazeMode = "fixation";
+
+      const tau = state.gazeMode === "saccade" ? 0.035 : 0.075;
+      const a = 1 - Math.exp(-dt / tau);
+      state.gazeX += a * dx;
+      state.gazeY += a * dy;
+
+      const bMode = state.blinkMode !== "none" ? state.blinkMode : (state.sun > 0.2 ? "squint" : (state.gazeY > 0.45 ? "down" : "none"));
+      const bInt = state.blinkMode !== "none" ? state.blinkEnv : (state.sun > 0.2 ? state.sun * 0.78 : (state.gazeY > 0.45 ? state.gazeY * 0.65 : 0));
+
+      let lidL = 0, lidR = 0, orbL = 0, orbR = 0, corrL = 0, corrR = 0, proc = 0, frontL = state.browL, frontR = 0, wide = 0;
+      if (bMode === "normal") { lidL = bInt; lidR = bInt * 0.98; orbL = bInt * 0.08; orbR = bInt * 0.08; }
+      else if (bMode === "forceful") { lidL = bInt; lidR = bInt; orbL = bInt * 0.96; orbR = bInt * 0.96; corrL = bInt * 0.65; corrR = bInt * 0.62; proc = bInt * 0.58; }
+      else if (bMode === "squint") { lidL = bInt * 0.48; lidR = bInt * 0.46; orbL = bInt * 0.74; orbR = bInt * 0.72; corrL = bInt * 0.46; corrR = bInt * 0.44; proc = bInt * 0.30; }
+      else if (bMode === "wink_l") { lidL = bInt; orbL = bInt * 0.84; lidR = bInt * 0.08; orbR = bInt * 0.10; corrL = bInt * 0.28; }
+      else if (bMode === "laugh") { lidL = bInt * 0.26; lidR = bInt * 0.26; orbL = bInt * 0.72; orbR = bInt * 0.70; }
+      else if (bMode === "down") { lidL = bInt * 0.55; lidR = bInt * 0.55; }
+      else if (bMode === "startle_prot") { lidL = bInt; lidR = bInt; orbL = bInt * 0.88; orbR = bInt * 0.88; corrL = bInt * 0.5; corrR = bInt * 0.5; }
+      else if (bMode === "startle_wide") { wide = bInt; frontL = Math.max(frontL, bInt * 0.82); frontR = Math.max(frontR, bInt * 0.82); }
+
+      // Passive connective-tissue graph propagation (SMAS -> temple fascia -> galea -> ears)
+      const cheekL = Math.min(1, state.smile * 0.85 + (bMode === "wink_l" ? bInt * 0.36 : 0) + orbL * 0.38);
+      const cheekR = Math.min(1, state.smile * 0.78 + orbR * 0.38);
+      const templeL = Math.min(1, state.temporalis * 0.70 + orbL * 0.38 + cheekL * 0.22);
+      const templeR = Math.min(1, state.temporalis * 0.70 + orbR * 0.38 + cheekR * 0.22);
+      const galea = Math.min(1, 0.55 * Math.max(frontL, frontR) + 0.42 * Math.max(templeL, templeR));
+      const occip = Math.min(1, 0.32 * galea + 0.24 * Math.max(frontL, frontR));
+      const earShiftL = ((templeL * 0.55 + galea * 0.65) * ch.earMob * 2.2);
+      const earShiftR = ((templeR * 0.55 + galea * 0.65) * ch.earMob * 2.2);
+      const pupilMm = Math.max(2.1, Math.min(6.6, 5.4 - 3.0 * (0.45 + 0.55 * state.sun) + 0.5 * wide));
+      const apertureMm = Math.max(0, ch.apertureMm * (1 - 0.86 * Math.max(lidL, lidR) + 0.26 * wide));
+      const vergenceDeg = (2 * Math.atan((ch.ipdMm / 2000) / state.gazeZ)) * (180 / Math.PI);
+      const orbFatMm = 1.55 * Math.max(orbL, orbR) + 0.25 * Math.abs(state.gazeX);
+
+      // 6 EOMs for Left Eye (Sherrington reciprocal innervation)
+      const mrL = Math.min(1, Math.max(0.05, 0.25 + 0.68 * Math.max(0, state.gazeX) - 0.16 * Math.max(0, -state.gazeX)));
+      const lrL = Math.min(1, Math.max(0.05, 0.25 + 0.68 * Math.max(0, -state.gazeX) - 0.16 * Math.max(0, state.gazeX)));
+      const srL = Math.min(1, Math.max(0.05, 0.25 + 0.65 * Math.max(0, -state.gazeY)));
+      const irL = Math.min(1, Math.max(0.05, 0.25 + 0.65 * Math.max(0, state.gazeY)));
+
+      return {
+        ch, bMode, bInt, lidL, lidR, orbL, orbR, corrL, corrR, proc, frontL, frontR, wide,
+        cheekL, cheekR, templeL, templeR, galea, occip, earShiftL, earShiftR,
+        pupilMm, apertureMm, vergenceDeg, orbFatMm, mrL, lrL, srL, irL
+      };
+    }
+
+    function drawCharacter(an) {
+      const th = getThemeColors();
+      const w = charCanvas.width, h = charCanvas.height;
+      const cx = w * 0.5, cy = h * 0.52;
+      const s = Math.min(w, h) / 360;
+      cCtx.clearRect(0, 0, w, h);
+
+      // Studio backdrop gradient
+      const bgGrad = cCtx.createRadialGradient(cx, cy - 30 * s, 20 * s, cx, cy, w * 0.72);
+      bgGrad.addColorStop(0, th.isLight ? "#e2e8f0" : "#1e293b");
+      bgGrad.addColorStop(1, th.isLight ? "#cbd5e1" : "#0b1120");
+      cCtx.fillStyle = bgGrad;
+      cCtx.fillRect(0, 0, w, h);
+
+      // Bright sunlight key glow when glare > 0
+      if (state.sun > 0.05) {
+        const sunG = cCtx.createRadialGradient(w * 0.85, h * 0.12, 8 * s, w * 0.85, h * 0.12, w * 0.65);
+        sunG.addColorStop(0, `rgba(255, 240, 180, ${0.55 * state.sun})`);
+        sunG.addColorStop(1, "rgba(255, 230, 140, 0)");
+        cCtx.fillStyle = sunG;
+        cCtx.fillRect(0, 0, w, h);
+      }
+
+      const yawPx = (state.headYaw / 42) * 28 * s;
+
+      // Neck + SCM tension shading
+      cCtx.fillStyle = an.ch.skinDark;
+      cCtx.beginPath();
+      cCtx.roundRect(cx - 32 * s + yawPx * 0.25, cy + 72 * s, 64 * s, 85 * s, 18 * s);
+      cCtx.fill();
+      if (Math.abs(state.headYaw) > 6) {
+        cCtx.strokeStyle = "rgba(80,40,20,0.28)";
+        cCtx.lineWidth = 5 * s;
+        cCtx.beginPath();
+        const side = state.headYaw > 0 ? -1 : 1;
+        cCtx.moveTo(cx + side * 26 * s, cy + 82 * s);
+        cCtx.lineTo(cx - side * 4 * s, cy + 145 * s);
+        cCtx.stroke();
+      }
+
+      // Connected Ears (subtle vertical/AP shift driven by galea + temple fascia + ear mobility)
+      const earBaseX = 82 * s * an.ch.jawW;
+      const drawEar = (dir, shiftMm) => {
+        const ex = cx + dir * earBaseX + yawPx * (dir > 0 ? 0.55 : 0.72) - dir * shiftMm * 1.1 * s;
+        const ey = cy - 2 * s - shiftMm * 2.2 * s;
+        cCtx.fillStyle = an.ch.skinDark;
+        cCtx.beginPath();
+        cCtx.ellipse(ex, ey, 14 * s, 28 * s, dir * 0.08, 0, Math.PI * 2);
+        cCtx.fill();
+        cCtx.strokeStyle = "rgba(70,35,20,0.22)";
+        cCtx.lineWidth = 1.6 * s;
+        cCtx.beginPath();
+        cCtx.arc(ex - dir * 2 * s, ey, 8 * s, -1.1, 1.3);
+        cCtx.stroke();
+      };
+      drawEar(-1, an.earShiftL);
+      drawEar(1, an.earShiftR);
+
+      // Head Cranium & Jaw silhouette
+      const headW = 84 * s * an.ch.jawW;
+      const headH = 112 * s;
+      const headGrad = cCtx.createRadialGradient(cx + yawPx - 18 * s, cy - 35 * s, 15 * s, cx + yawPx, cy, headH * 1.1);
+      headGrad.addColorStop(0, an.ch.skin);
+      headGrad.addColorStop(1, an.ch.skinDark);
+      cCtx.fillStyle = headGrad;
+      cCtx.beginPath();
+      cCtx.ellipse(cx + yawPx * 0.75, cy - 8 * s, headW, headH, 0, 0, Math.PI * 2);
+      cCtx.fill();
+
+      // Hair crown
+      cCtx.fillStyle = an.ch.hair;
+      cCtx.beginPath();
+      cCtx.arc(cx + yawPx * 0.7, cy - 22 * s, headW * 1.03, Math.PI * 1.04, Math.PI * 1.96);
+      cCtx.quadraticCurveTo(cx + yawPx * 0.7 + headW * 0.4, cy - 92 * s, cx + yawPx * 0.7 - headW * 0.98, cy - 32 * s);
+      cCtx.fill();
+
+      // Cheek lift & crow's feet / nasal bridge wrinkles
+      const fx = cx + yawPx;
+      const ipdPx = (an.ch.ipdMm / 63) * 34 * s;
+      const eyeY = cy - 16 * s;
+
+      // Crow's feet & nose bridge wrinkles on squint / forceful closure
+      cCtx.strokeStyle = `rgba(95, 55, 38, ${Math.min(0.65, an.orbL * 0.65)})`;
+      cCtx.lineWidth = 1.4 * s;
+      for (const side of [-1, 1]) {
+        const o = side < 0 ? an.orbL : an.orbR;
+        if (o > 0.15) {
+          const ex = fx + side * (ipdPx + 22 * s);
+          for (let k = -1; k <= 1; k++) {
+            cCtx.beginPath();
+            cCtx.moveTo(ex, eyeY + k * 4 * s);
+            cCtx.lineTo(ex + side * 12 * s * o, eyeY + k * 8 * s);
+            cCtx.stroke();
+          }
+        }
+      }
+      if (an.proc > 0.15) {
+        cCtx.strokeStyle = `rgba(95, 55, 38, ${an.proc * 0.55})`;
+        cCtx.beginPath();
+        cCtx.moveTo(fx - 9 * s, eyeY - 4 * s);
+        cCtx.lineTo(fx + 9 * s, eyeY - 4 * s);
+        cCtx.stroke();
+      }
+
+      // Eyes (Sclera, Iris, Dynamic Pupil, Tear Meniscus Glint, Upper/Lower Tarsal Lids)
+      const drawEye = (side, lidClose, orb, cheek) => {
+        const ex = fx + side * ipdPx;
+        const ew = 20 * s;
+        const eh = Math.max(1.2 * s, (10.5 * s * (an.ch.apertureMm / 10.5)) * (1 + 0.25 * an.wide));
+        const lowerLift = (orb * 0.45 + cheek * 0.28) * eh * 0.7;
+        const upperDrop = lidClose * (eh * 1.85 - lowerLift);
+
+        cCtx.save();
+        // Eyelid aperture clip
+        cCtx.beginPath();
+        cCtx.moveTo(ex - ew, eyeY);
+        cCtx.quadraticCurveTo(ex, eyeY - eh + upperDrop, ex + ew, eyeY);
+        cCtx.quadraticCurveTo(ex, eyeY + eh - lowerLift, ex - ew, eyeY);
+        cCtx.closePath();
+        cCtx.fillStyle = "#f7f5f2";
+        cCtx.fill();
+        cCtx.clip();
+
+        // Iris + Pupil with binocular vergence offset
+        const vergShift = side * (-an.vergenceDeg * 0.35 * s);
+        const ix = ex + state.gazeX * 10 * s + vergShift;
+        const iy = eyeY + state.gazeY * 6.5 * s;
+        cCtx.fillStyle = an.ch.iris;
+        cCtx.beginPath();
+        cCtx.arc(ix, iy, 8.8 * s, 0, Math.PI * 2);
+        cCtx.fill();
+
+        // Dynamic pupil
+        const pRad = (an.pupilMm / 3.8) * 3.8 * s;
+        cCtx.fillStyle = "#0b0d12";
+        cCtx.beginPath();
+        cCtx.arc(ix, iy, pRad, 0, Math.PI * 2);
+        cCtx.fill();
+
+        // Corneal & tear-film specular glint
+        cCtx.fillStyle = "rgba(255,255,255,0.92)";
+        cCtx.beginPath();
+        cCtx.arc(ix + 2.8 * s, iy - 2.6 * s, 2.0 * s, 0, Math.PI * 2);
+        cCtx.fill();
+        cCtx.restore();
+
+        // Upper tarsal lash line
+        cCtx.strokeStyle = "#1e1614";
+        cCtx.lineWidth = 2.4 * s;
+        cCtx.beginPath();
+        cCtx.moveTo(ex - ew, eyeY);
+        cCtx.quadraticCurveTo(ex, eyeY - eh + upperDrop, ex + ew, eyeY);
+        cCtx.stroke();
+
+        // Lower lid contour + tear meniscus sheen
+        cCtx.strokeStyle = "rgba(120,75,65,0.45)";
+        cCtx.lineWidth = 1.3 * s;
+        cCtx.beginPath();
+        cCtx.moveTo(ex - ew + 2 * s, eyeY + 0.5 * s);
+        cCtx.quadraticCurveTo(ex, eyeY + eh - lowerLift, ex + ew - 2 * s, eyeY + 0.5 * s);
+        cCtx.stroke();
+      };
+      drawEye(-1, an.lidL, an.orbL, an.cheekL);
+      drawEye(1, an.lidR, an.orbR, an.cheekR);
+
+      // Eyebrows (Frontalis elevation vs Corrugator depression, independent L/R)
+      const drawBrow = (side, front, corr) => {
+        const bx = fx + side * ipdPx;
+        const baseY = eyeY - 22 * s * an.ch.browArch;
+        const innerY = baseY - front * 11 * s + corr * 8 * s;
+        const outerY = baseY - front * 12 * s + corr * 2 * s;
+        cCtx.strokeStyle = an.ch.hair;
+        cCtx.lineWidth = 4.2 * s;
+        cCtx.lineCap = "round";
+        cCtx.beginPath();
+        cCtx.moveTo(bx - side * 19 * s + side * corr * 4 * s, innerY);
+        cCtx.quadraticCurveTo(bx, Math.min(innerY, outerY) - 5 * s, bx + side * 22 * s, outerY);
+        cCtx.stroke();
+      };
+      drawBrow(-1, an.frontL, an.corrL);
+      drawBrow(1, an.frontR, an.corrR);
+
+      // Nose
+      cCtx.strokeStyle = "rgba(110,68,48,0.42)";
+      cCtx.lineWidth = 2 * s;
+      cCtx.beginPath();
+      cCtx.moveTo(fx, eyeY + 6 * s);
+      cCtx.lineTo(fx - 2 * s, cy + 20 * s);
+      cCtx.quadraticCurveTo(fx, cy + 26 * s, fx + 9 * s, cy + 22 * s);
+      cCtx.stroke();
+
+      // Mouth & Lips (Speech jaw open + lip round + restrained smile)
+      const my = cy + 50 * s;
+      const mw = (26 + state.smile * 11 - state.lipRound * 8) * s;
+      const cornerLift = state.smile * 9 * s;
+      const jawPx = state.jawOpen * 26 * s;
+
+      if (jawPx > 2 * s) {
+        cCtx.fillStyle = "#3a161b";
+        cCtx.beginPath();
+        cCtx.ellipse(fx, my + jawPx * 0.45, mw * 0.82, jawPx * 0.52, 0, 0, Math.PI * 2);
+        cCtx.fill();
+        // Upper teeth edge
+        cCtx.fillStyle = "#f2efe9";
+        cCtx.fillRect(fx - mw * 0.5, my + 1 * s, mw, Math.min(jawPx * 0.35, 5.5 * s));
+      }
+
+      // Lips vermilion
+      cCtx.strokeStyle = an.ch.lip;
+      cCtx.lineWidth = 4.2 * s;
+      cCtx.beginPath();
+      cCtx.moveTo(fx - mw, my - cornerLift);
+      cCtx.quadraticCurveTo(fx, my - 5 * s, fx + mw, my - cornerLift);
+      cCtx.stroke();
+      cCtx.beginPath();
+      cCtx.moveTo(fx - mw, my - cornerLift);
+      cCtx.quadraticCurveTo(fx, my + jawPx + 5 * s, fx + mw, my - cornerLift);
+      cCtx.stroke();
+
+      // Gaze target crosshair indicator
+      const tx = cx + state.targetGazeX * (w * 0.34);
+      const ty = cy - 16 * s + state.targetGazeY * (h * 0.32);
+      cCtx.strokeStyle = th.passive;
+      cCtx.lineWidth = 1.5 * s;
+      cCtx.beginPath();
+      cCtx.arc(tx, ty, 7 * s, 0, Math.PI * 2);
+      cCtx.stroke();
+    }
+
+    function drawAnatomy(an) {
+      const th = getThemeColors();
+      const w = anatCanvas.width, h = anatCanvas.height;
+      const cx = w * 0.5, cy = h * 0.52;
+      const s = Math.min(w, h) / 360;
+      aCtx.clearRect(0, 0, w, h);
+
+      aCtx.fillStyle = th.isLight ? "#f1f5f9" : "#0b1120";
+      aCtx.fillRect(0, 0, w, h);
+
+      // Subtle wireframe skull contour
+      aCtx.strokeStyle = th.border;
+      aCtx.lineWidth = 1.5 * s;
+      aCtx.beginPath();
+      aCtx.ellipse(cx, cy - 6 * s, 88 * s, 114 * s, 0, 0, Math.PI * 2);
+      aCtx.stroke();
+
+      // Nodes in the reusable Anatomical Connection Graph
+      const nodes = {
+        galea:   { x: cx, y: cy - 96 * s, label: "Galea Aponeurotica", val: an.galea, kind: "passive" },
+        occip:   { x: cx, y: cy - 114 * s, label: "Occipitalis", val: an.occip, kind: "active" },
+        frontL:  { x: cx - 36 * s, y: cy - 64 * s, label: "Frontalis L", val: an.frontL, kind: "active" },
+        frontR:  { x: cx + 36 * s, y: cy - 64 * s, label: "Frontalis R", val: an.frontR, kind: "active" },
+        corrL:   { x: cx - 18 * s, y: cy - 38 * s, label: "Corrugator L", val: an.corrL, kind: "active" },
+        corrR:   { x: cx + 18 * s, y: cy - 38 * s, label: "Corrugator R", val: an.corrR, kind: "active" },
+        proc:    { x: cx, y: cy - 22 * s, label: "Procerus", val: an.proc, kind: "active" },
+        orbL:    { x: cx - 40 * s, y: cy - 12 * s, label: "Orb. Oculi L", val: Math.max(an.orbL, an.lidL * 0.6), kind: "active" },
+        orbR:    { x: cx + 40 * s, y: cy - 12 * s, label: "Orb. Oculi R", val: Math.max(an.orbR, an.lidR * 0.6), kind: "active" },
+        tempL:   { x: cx - 78 * s, y: cy - 30 * s, label: "Temple Fascia L", val: an.templeL, kind: "passive" },
+        tempR:   { x: cx + 78 * s, y: cy - 30 * s, label: "Temple Fascia R", val: an.templeR, kind: "passive" },
+        earL:    { x: cx - 104 * s, y: cy - 2 * s, label: "Auricular L", val: Math.min(1, an.earShiftL * 1.4), kind: "passive" },
+        earR:    { x: cx + 104 * s, y: cy - 2 * s, label: "Auricular R", val: Math.min(1, an.earShiftR * 1.4), kind: "passive" },
+        cheekL:  { x: cx - 48 * s, y: cy + 28 * s, label: "SMAS/Zyg L", val: an.cheekL, kind: "passive" },
+        cheekR:  { x: cx + 48 * s, y: cy + 28 * s, label: "SMAS/Zyg R", val: an.cheekR, kind: "passive" },
+        mouth:   { x: cx, y: cy + 54 * s, label: "Orbicularis Oris", val: Math.min(1, state.jawOpen + state.lipRound + state.smile * 0.5), kind: "active" }
+      };
+
+      const edges = [
+        ["frontL", "galea", "passive"], ["frontR", "galea", "passive"],
+        ["galea", "occip", "passive"], ["galea", "earL", "passive"], ["galea", "earR", "passive"],
+        ["orbL", "corrL", "active"], ["orbR", "corrR", "active"],
+        ["orbL", "proc", "active"], ["orbR", "proc", "active"],
+        ["orbL", "tempL", "passive"], ["orbR", "tempR", "passive"],
+        ["tempL", "galea", "passive"], ["tempR", "galea", "passive"],
+        ["tempL", "earL", "passive"], ["tempR", "earR", "passive"],
+        ["orbL", "cheekL", "passive"], ["orbR", "cheekR", "passive"],
+        ["cheekL", "tempL", "passive"], ["cheekR", "tempR", "passive"],
+        ["cheekL", "mouth", "active"], ["cheekR", "mouth", "active"]
+      ];
+
+      // Draw graph force edges
+      for (const [u, v, mech] of edges) {
+        const nu = nodes[u], nv = nodes[v];
+        const strength = Math.max(nu.val, nv.val);
+        aCtx.strokeStyle = mech === "active" ? th.active : th.passive;
+        aCtx.globalAlpha = 0.16 + 0.78 * strength;
+        aCtx.lineWidth = (1.2 + 3.2 * strength) * s;
+        aCtx.beginPath();
+        aCtx.moveTo(nu.x, nu.y);
+        aCtx.lineTo(nv.x, nv.y);
+        aCtx.stroke();
+      }
+      aCtx.globalAlpha = 1;
+
+      // Draw 6-EOM Extraocular Star around both eyes
+      for (const side of [-1, 1]) {
+        const ex = cx + side * 40 * s, ey = cy - 12 * s;
+        const eoms = [
+          { dx: 0, dy: -16 * s, v: an.srL },
+          { dx: 0, dy: 16 * s, v: an.irL },
+          { dx: side < 0 ? 18 * s : -18 * s, dy: 0, v: side < 0 ? an.mrL : an.lrL },
+          { dx: side < 0 ? -18 * s : 18 * s, dy: 0, v: side < 0 ? an.lrL : an.mrL }
+        ];
+        for (const m of eoms) {
+          aCtx.strokeStyle = th.active;
+          aCtx.globalAlpha = 0.25 + 0.75 * m.v;
+          aCtx.lineWidth = (1.5 + 3.0 * m.v) * s;
+          aCtx.beginPath();
+          aCtx.moveTo(ex, ey);
+          aCtx.lineTo(ex + m.dx, ey + m.dy);
+          aCtx.stroke();
+        }
+        aCtx.globalAlpha = 1;
+      }
+
+      // Draw nodes + readable labels
+      aCtx.font = `600 ${Math.max(10, Math.round(9.5 * s))}px ui-monospace, monospace`;
+      aCtx.textAlign = "center";
+      for (const [k, n] of Object.entries(nodes)) {
+        const col = n.kind === "active" ? th.active : th.passive;
+        const r = (4.5 + 4.5 * n.val) * s;
+        aCtx.fillStyle = col;
+        aCtx.globalAlpha = 0.35 + 0.65 * n.val;
+        aCtx.beginPath();
+        aCtx.arc(n.x, n.y, r, 0, Math.PI * 2);
+        aCtx.fill();
+        aCtx.globalAlpha = 1;
+        aCtx.strokeStyle = th.fg;
+        aCtx.lineWidth = 1 * s;
+        aCtx.stroke();
+
+        if (["galea", "earL", "earR", "frontL", "orbL", "cheekL", "mouth"].includes(k)) {
+          aCtx.fillStyle = th.muted;
+          aCtx.fillText(n.label, n.x, n.y - r - 3 * s);
+        }
+      }
+    }
+
+    function updateReadouts(an) {
+      document.getElementById("mGazeMode").textContent = state.gazeMode;
+      document.getElementById("mPupilLid").textContent = `${an.pupilMm.toFixed(1)}mm · ${an.apertureMm.toFixed(1)}mm`;
+      document.getElementById("mVergence").textContent = `${an.vergenceDeg.toFixed(2)}°`;
+      document.getElementById("mHeadYaw").textContent = `${state.headYaw.toFixed(1)}°`;
+      document.getElementById("mGalea").textContent = an.galea.toFixed(2);
+      document.getElementById("mEarShift").textContent = `${an.earShiftL.toFixed(2)} / ${an.earShiftR.toFixed(2)} mm`;
+      document.getElementById("mOrbFat").textContent = `${an.orbFatMm.toFixed(2)} mm`;
+      document.getElementById("mPhysics").textContent = state.offline ? "240 Hz · 9/9 HIGH" : "60 Hz Adaptive";
+      document.getElementById("behaviorTag").textContent = `behavior: ${an.bMode}`;
+
+      const ov = document.getElementById("speechOverlay");
+      if (state.speechText) { ov.textContent = state.speechText; ov.classList.remove("hidden"); }
+      else ov.classList.add("hidden");
+
+      const pct = (state.time / 10) * 100;
+      document.querySelectorAll(".playhead").forEach(el => { el.style.left = `${pct}%`; });
+      document.getElementById("scrubber").value = Math.round(state.time * 100);
+      document.getElementById("timeReadout").textContent = `00:${state.time.toFixed(1).padStart(4, "0")} / 00:10.0`;
+    }
+
+    function syncUIStyles() {
+      const ch = CHARACTERS[state.charKey];
+      document.getElementById("charSpecsReadout").textContent =
+        `IPD ${ch.ipdMm}mm · Aperture ${ch.apertureMm}mm · Ear Mobility ${Math.round(ch.earMob * 100)}%`;
+
+      document.querySelectorAll("#charBtns button").forEach(btn => {
+        const active = btn.dataset.char === state.charKey;
+        btn.style.background = active ? "var(--primary)" : "transparent";
+        btn.style.color = active ? "var(--primary-foreground)" : "var(--foreground)";
+      });
+      document.querySelectorAll("#modeTabs button").forEach(btn => {
+        const active = btn.dataset.mode === state.mode;
+        btn.style.background = active ? "var(--primary)" : "transparent";
+        btn.style.color = active ? "var(--primary-foreground)" : "var(--foreground)";
+      });
+      const pBtn = document.getElementById("pipelineBtn");
+      pBtn.textContent = state.offline ? "Offline Cinema · 240 Hz" : "Preview · 60 FPS";
+      pBtn.style.background = state.offline ? "var(--accent)" : "transparent";
+
+      const ovBox = document.getElementById("anatOverrides");
+      ovBox.style.opacity = state.mode === "anatomical" ? "1" : "0.45";
+    }
+
+    function syncSliderLabels() {
+      document.getElementById("vSun").textContent = `${document.getElementById("sSun").value}%`;
+      document.getElementById("vSmile").textContent = `${document.getElementById("sSmile").value}%`;
+      document.getElementById("vYaw").textContent = `${document.getElementById("sYaw").value}°`;
+      document.getElementById("vBrowL").textContent = `${document.getElementById("sBrowL").value}%`;
+      document.getElementById("vTemp").textContent = `${document.getElementById("sTemp").value}%`;
+    }
+
+    // Event bindings
+    document.querySelectorAll("#charBtns button").forEach(btn => {
+      btn.addEventListener("click", () => { state.charKey = btn.dataset.char; syncUIStyles(); });
+    });
+    document.querySelectorAll("#modeTabs button").forEach(btn => {
+      btn.addEventListener("click", () => { state.mode = btn.dataset.mode; syncUIStyles(); if (state.playing) applyTimelineAt(state.time); });
+    });
+    document.getElementById("pipelineBtn").addEventListener("click", () => { state.offline = !state.offline; syncUIStyles(); });
+
+    document.querySelectorAll(".blink-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.playing = false;
+        document.getElementById("playBtn").textContent = "Play 10s Director Shot";
+        const b = btn.dataset.blink;
+        if (b === "down") { state.targetGazeY = 0.72; state.blinkMode = "down"; state.blinkDur = 1.2; state.blinkTimer = 1.2; }
+        else { state.blinkMode = b; state.blinkDur = b === "normal" ? 0.28 : 0.95; state.blinkTimer = state.blinkDur; }
+      });
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      state.playing = false; state.time = 0; state.targetGazeX = 0; state.targetGazeY = 0;
+      state.sun = 0; state.smile = 0.15; state.headYaw = 0; state.browL = 0; state.temporalis = 0;
+      state.blinkMode = "none"; state.blinkTimer = 0; state.speechText = ""; state.jawOpen = 0;
+      document.getElementById("sSun").value = 0; document.getElementById("sSmile").value = 15;
+      document.getElementById("sYaw").value = 0; document.getElementById("sBrowL").value = 0; document.getElementById("sTemp").value = 0;
+      document.getElementById("playBtn").textContent = "Play 10s Director Shot";
+      syncSliderLabels();
+    });
+
+    document.getElementById("sSun").addEventListener("input", e => { state.sun = e.target.value / 100; syncSliderLabels(); });
+    document.getElementById("sSmile").addEventListener("input", e => { state.smile = e.target.value / 100; syncSliderLabels(); });
+    document.getElementById("sYaw").addEventListener("input", e => { state.headYaw = Number(e.target.value); syncSliderLabels(); });
+    document.getElementById("sBrowL").addEventListener("input", e => { state.mode = "anatomical"; state.browL = e.target.value / 100; syncUIStyles(); syncSliderLabels(); });
+    document.getElementById("sTemp").addEventListener("input", e => { state.mode = "anatomical"; state.temporalis = e.target.value / 100; syncUIStyles(); syncSliderLabels(); });
+
+    document.getElementById("playBtn").addEventListener("click", () => {
+      state.playing = !state.playing;
+      if (state.playing && state.time >= 9.95) state.time = 0;
+      document.getElementById("playBtn").textContent = state.playing ? "Pause Director Shot" : "Play 10s Director Shot";
+    });
+    document.getElementById("scrubber").addEventListener("input", e => {
+      state.time = Number(e.target.value) / 100;
+      applyTimelineAt(state.time);
+    });
+
+    // Interactive Gaze Targeting on Character Canvas
+    function setGazeFromPointer(ev) {
+      const rect = charCanvas.getBoundingClientRect();
+      const nx = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = ((ev.clientY - rect.top) / rect.height) * 2 - 1;
+      state.targetGazeX = Math.max(-1, Math.min(1, nx));
+      state.targetGazeY = Math.max(-1, Math.min(1, ny));
+    }
+    charCanvas.addEventListener("pointerdown", e => { state.dragging = true; setGazeFromPointer(e); });
+    charCanvas.addEventListener("pointermove", e => { if (state.dragging) setGazeFromPointer(e); });
+    window.addEventListener("pointerup", () => { state.dragging = false; });
+
+    let lastTs = performance.now();
+    function tick(now) {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      if (state.playing) {
+        state.time += dt;
+        if (state.time >= 10.0) { state.time = 0; }
+        applyTimelineAt(state.time);
+      }
+      const an = solveAnatomy(dt);
+      drawCharacter(an);
+      drawAnatomy(an);
+      updateReadouts(an);
+      requestAnimationFrame(tick);
+    }
+
+    window.addEventListener("resize", resizeCanvases);
+    window.addEventListener("themechange", () => { const an = solveAnatomy(0.016); drawCharacter(an); drawAnatomy(an); });
+    resizeCanvases();
+    syncUIStyles();
+    syncSliderLabels();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

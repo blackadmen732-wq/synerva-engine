@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mercelo-face-engine"
+version = "0.1.0"
+description = "Proprietary LLM-agnostic neuro-biomechanical facial animation engine for mercelo. (flagship character: Mila), designed for standalone execution and NVIDIA Audio2Face-3D integration."
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26.0",
+]
+
+[project.optional-dependencies]
+gpu = [
+    "torch>=2.3.0",
+    "warp-lang>=1.5.0",
+]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

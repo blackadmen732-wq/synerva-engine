@@ -1,0 +1,18 @@
+# Python environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Generated multi-megabyte cinema bakes (regenerate via scripts/export_demo_bakes.py)
+director_shot_*.json
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
