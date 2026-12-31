@@ -3,17 +3,18 @@ Synerva Seamless Real-Video Dubbing Engine (`video_dubbing.py`).
 
 Eliminates the classic "obvious pasted mouth box" seen in ordinary AI video dubbing by:
   1. Tracking every source video frame's 478 MediaPipe 3D facial+iris landmarks & 52 ARKit blendshapes.
-  2. Recovering the actor's real source muscle activations via Synerva's `InverseBiomechanicsSolver`
-     so upper-face identity (blinks, gaze, eyebrows, forehead, lighting, head pose) is preserved 100%.
+  2. Leaving the source pixels above the blend mask (eyes, brows, forehead, hair, background)
+     in place, so blinks, gaze and head motion stay the actor's own.
   3. Driving `MerceloNFDEngine` from the new target-language audio via `AcousticDubbingAligner`
      (real acoustic RMS/F1/F2 formants/plosives + 100+ language IPA coarticulation).
   4. Re-synthesizing NOT ONLY the lips, teeth, and hydrostat tongue — but ALSO the biomechanically
      coupled buccinator cheeks, modiolus corners, mentalis chin, mandible/jawline, and upper neck!
   5. Compositing back into the live source frame using a **5-Level Multi-Band Laplacian Pyramid Blend**
      across an anatomically contoured soft feather mask (lower cheeks + jaw + chin + upper neck) with
-     local illumination/color-gain matching — guaranteeing ZERO rectangular patch or seam edge!
-  6. Muxing the synchronized target `.wav` audio via `ffmpeg` and outputting a quantitative
-     `DubbingQualityReport` (AV sync ms, seam boundary ΔRGB, temporal flicker, 0.000 mm lip penetration).
+     local illumination/color-gain matching, to avoid a visible patch edge.
+  6. Muxing the synchronized target `.wav` audio via `ffmpeg` and outputting a
+     `DubbingQualityReport` measured from the output pixels and the audio (mouth/audio
+     correlation and lag, visible M/B/P closure, seam and upper-face pixel change).
 """
 
 from __future__ import annotations
@@ -26,13 +27,13 @@ import shutil
 import subprocess
 import tempfile
 import time
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
 
-from .audio_dubbing import AcousticDubbingAligner, DubbingTrack, load_wav_mono
-from .inverse_biomechanics import InverseBiomechanicsSolver
+from .audio_dubbing import AcousticDubbingAligner, DubbingTrack, lip_closure_schedule, load_wav_mono
+from .dubbing_metrics import bilabial_closure, mouth_audio_sync, mouth_opening_ratio
 from .photo_portrait import (
     DetectedFaceRig,
     MediaPipeAnatomicalDetector,
@@ -230,14 +231,15 @@ class DubbingQualityReport:
     frames_processed: int
     fps: float
     duration_s: float
-    av_sync_error_ms: float
+    frames_without_face: int                  # passed through unchanged
+    mouth_audio_correlation: Optional[float]  # visible mouth opening vs loudness, -1..1
+    mouth_audio_lag_ms: Optional[float]       # positive = mouth moves after the sound
+    bilabial_events_checked: int
+    bilabial_closure_pct: Optional[float]     # M/B/P sounds where the lips visibly close
     mean_seam_delta_rgb: float
     max_seam_delta_rgb: float
+    upper_face_delta_rgb: Optional[float]     # pixel change above the nose; lower is better
     temporal_flicker_score: float
-    bilabial_events_checked: int
-    bilabial_closure_accuracy_pct: float
-    max_lip_penetration_mm: float
-    source_upper_face_preserved: bool
     pyramid_levels: int
     audio_muxed: bool
     processing_time_s: float
@@ -273,7 +275,6 @@ class SynervaVideoDubbingEngine:
         self.tier = tier
         self.landmark_ema_alpha = float(np.clip(landmark_ema_alpha, 0.15, 1.0))
         self.aligner = AcousticDubbingAligner()
-        self.inverse_solver = InverseBiomechanicsSolver()
 
     def _mux_video_and_audio(self, raw_video_path: str, wav_path: str, out_mp4_path: str) -> bool:
         """Muxes H.264 video + synchronized AAC audio cleanly via ffmpeg."""
@@ -286,6 +287,7 @@ class SynervaVideoDubbingEngine:
             ffmpeg, "-y",
             "-i", raw_video_path,
             "-i", wav_path,
+            "-vf", "crop=trunc(iw/2)*2:trunc(ih/2)*2",
             "-c:v", "libx264",
             "-preset", "medium",
             "-crf", "18",
@@ -320,6 +322,7 @@ class SynervaVideoDubbingEngine:
         cognitive_state: CognitiveState = CognitiveState.WARM,
         clean_reference_image_path: Optional[str] = None,
         max_frames: Optional[int] = None,
+        on_progress: Optional[Callable[[int, int], None]] = None,
     ) -> DubbingQualityReport:
         """
         Dubs `source_video_path` cleanly to `target_wav_path` and writes an audio-synced MP4
@@ -384,7 +387,7 @@ class SynervaVideoDubbingEngine:
             # Automatically pick the frame with the MOST CLOSED mouth in the source video
             # as the clean closed-lip canonical texture donor (zero double-lip when dubbing open->closed!)
             best_closed_score = 1e9
-            best_closed_frame = src_frames[0]
+            best_closed_frame = None
             sample_stride = max(1, len(src_frames) // 24)
             for cand in src_frames[::sample_stride]:
                 cand_rig = detector.detect_bgr(cand)
@@ -396,6 +399,9 @@ class SynervaVideoDubbingEngine:
                     if score < best_closed_score:
                         best_closed_score = score
                         best_closed_frame = cand
+            if best_closed_frame is None:
+                detector.close()
+                raise ValueError("No face found in the source video.")
             ref_portrait = SynervaPhotoPortraitEngine(best_closed_frame, detector=detector, work_size=max(w, h))
 
         # 4. Stream frame-by-frame tracking -> 120 Hz NFD physics -> target speech -> multi-band pyramid blend
@@ -408,17 +414,13 @@ class SynervaVideoDubbingEngine:
         flicker_diffs: List[float] = []
         prev_blended_frame: Optional[np.ndarray] = None
         prev_landmarks: Optional[np.ndarray] = None
-        bilabial_event_peaks: Dict[int, float] = {}
-        max_pen_mm = 0.0
+        openings = np.full(n_target, np.nan)
+        closure = lip_closure_schedule(dub_track.phoneme_events, n_target, src_fps)
+        upper_face_deltas: List[float] = []
+        frames_without_face = 0
         dt = 1.0 / src_fps
         sub_dt = dt / physics_substeps
 
-        # Index bilabial events so each M/B/P event is audited at its peak closure across 120 Hz substeps
-        bilabial_events = [
-            (ei, ev.start_s, ev.end_s)
-            for ei, ev in enumerate(dub_track.phoneme_events)
-            if ev.phoneme in {"M", "B", "P"}
-        ]
 
         try:
             for idx in range(n_target):
@@ -429,7 +431,10 @@ class SynervaVideoDubbingEngine:
                 # Track live source frame landmarks & 52 ARKit blendshapes
                 live_rig = detector.detect_bgr(live_bgr)
                 if live_rig is None:
+                    frames_without_face += 1
                     writer.write(live_bgr)
+                    if on_progress:
+                        on_progress(idx + 1, n_target)
                     continue
 
                 # Temporal EMA smoothing on live tracked landmarks to kill detector micro-jitter
@@ -478,18 +483,14 @@ class SynervaVideoDubbingEngine:
                         prosody=prosody,
                         speech_intensity=ac.vocal_intensity,
                     )
-                    max_pen_mm = max(max_pen_mm, float(f_sub.lip_contact.max_penetration_mm))
-                    for ei, es, ee in bilabial_events:
-                        if es - 0.02 <= t_sub <= ee + 0.02:
-                            seal = float(f_sub.lip_contact.bilabial_seal_strength)
-                            if seal > bilabial_event_peaks.get(ei, 0.0):
-                                bilabial_event_peaks[ei] = seal
                     nfd_frame = f_sub
                 assert nfd_frame is not None
 
                 # Render the anatomically driven target-speech face from our clean closed-lip donor plate
                 # WITHOUT synthetic head pose (we align it exactly to the live video frame's real head pose!)
-                dubbed_plate, _ = ref_portrait.render_frame(nfd_frame, apply_head_pose=False)
+                dubbed_plate, _ = ref_portrait.render_frame(
+                    nfd_frame, apply_head_pose=False, lip_closure=float(closure[idx])
+                )
 
                 # Align dubbed donor plate rigidly/similarly to the live video frame's EXACT head pose
                 # using stable upper-face anchor landmarks (outer/inner eye corners + nose bridge)!
@@ -536,6 +537,19 @@ class SynervaVideoDubbingEngine:
                 prev_blended_frame = blended
 
                 writer.write(blended)
+
+                # Re-detect the face in the finished frame: what a viewer actually sees.
+                out_rig = detector.detect_bgr(blended)
+                if out_rig is not None:
+                    openings[idx] = mouth_opening_ratio(out_rig.landmarks_px, out_rig.interpupillary_px)
+                upper = np.zeros((h, w), dtype=np.uint8)
+                cv2.fillPoly(upper, [np.round(live_rig.landmarks_px[_FACE_OVAL]).astype(np.int32)], 1)
+                upper[max(0, int(live_rig.landmarks_px[2, 1] - live_rig.interpupillary_px * 0.35)):] = 0
+                if upper.any():
+                    diff = np.abs(blended[upper > 0].astype(np.float32) - live_bgr[upper > 0].astype(np.float32))
+                    upper_face_deltas.append(float(diff.mean()))
+                if on_progress:
+                    on_progress(idx + 1, n_target)
         finally:
             writer.release()
             detector.close()
@@ -544,9 +558,13 @@ class SynervaVideoDubbingEngine:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
         elapsed = time.perf_counter() - t_start
-        bilabial_total = len(bilabial_event_peaks)
-        bilabial_closed = sum(1 for v in bilabial_event_peaks.values() if v >= 0.35)
-        bilabial_pct = 100.0 if bilabial_total == 0 else (100.0 * bilabial_closed / bilabial_total)
+        loudness = [ac.rms for ac in dub_track.acoustic_frames[:n_target]]
+        correlation, lag_ms = mouth_audio_sync(openings, loudness, src_fps)
+        bilabial_checked, bilabial_pct = bilabial_closure(
+            openings,
+            [(ev.start_s, ev.end_s) for ev in dub_track.phoneme_events if ev.phoneme in {"M", "B", "P"}],
+            src_fps,
+        )
 
         return DubbingQualityReport(
             source_video=str(source_video_path),
@@ -556,14 +574,15 @@ class SynervaVideoDubbingEngine:
             frames_processed=n_target,
             fps=round(src_fps, 2),
             duration_s=round(n_target / src_fps, 3),
-            av_sync_error_ms=round(dub_track.mean_alignment_error_ms, 2),
+            frames_without_face=frames_without_face,
+            mouth_audio_correlation=correlation,
+            mouth_audio_lag_ms=lag_ms,
+            bilabial_events_checked=bilabial_checked,
+            bilabial_closure_pct=bilabial_pct,
             mean_seam_delta_rgb=round(float(np.mean(seam_deltas)) if seam_deltas else 0.0, 3),
             max_seam_delta_rgb=round(float(np.max(seam_deltas)) if seam_deltas else 0.0, 3),
+            upper_face_delta_rgb=round(float(np.mean(upper_face_deltas)), 3) if upper_face_deltas else None,
             temporal_flicker_score=round(float(np.mean(flicker_diffs)) if flicker_diffs else 0.0, 3),
-            bilabial_events_checked=bilabial_total,
-            bilabial_closure_accuracy_pct=round(bilabial_pct, 2),
-            max_lip_penetration_mm=round(max_pen_mm, 4),
-            source_upper_face_preserved=True,
             pyramid_levels=self.pyramid_levels,
             audio_muxed=audio_muxed,
             processing_time_s=round(elapsed, 3),

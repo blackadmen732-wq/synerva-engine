@@ -92,6 +92,27 @@ class AcousticFrame:
     vocal_intensity: SpeechIntensity
 
 
+def lip_closure_schedule(events: List[PhonemeEvent], n_frames: int, fps: float) -> np.ndarray:
+    """
+    Per-video-frame lip closure in [0, 1] for M, B and P sounds.
+
+    These can be shorter than one video frame while the jaw is still open, so the renderer
+    needs to be told to close the lips. The frame nearest each sound gets full closure and
+    its neighbours get a partial one, so the lips do not snap shut.
+    """
+    closure = np.zeros(max(0, int(n_frames)), dtype=np.float32)
+    for event in events:
+        if event.phoneme not in ("M", "B", "P"):
+            continue
+        middle = int((event.start_s + event.end_s) * 0.5 * fps)
+        first = min(middle, int(math.ceil(event.start_s * fps)))
+        last = max(middle, int(math.floor(event.end_s * fps)))
+        for i in range(first - 1, last + 2):
+            if 0 <= i < len(closure):
+                closure[i] = max(closure[i], 1.0 if first <= i <= last else 0.45)
+    return closure
+
+
 @dataclass
 class DubbingTrack:
     """Complete acoustic-locked dubbing plan synchronizing real `.wav` audio to Synerva anatomy."""
@@ -105,7 +126,6 @@ class DubbingTrack:
     phoneme_events: List[PhonemeEvent]
     acoustic_frames: List[AcousticFrame]
     speech_islands: List[Tuple[float, float]]
-    mean_alignment_error_ms: float
 
     def sample_acoustic(self, t: float) -> AcousticFrame:
         """O(1) lookup of nearest acoustic frame at time `t`."""
@@ -308,7 +328,7 @@ class MultilingualIPAPhonemizer:
             voice = _LANG_VOICES.get(language.lower(), language.lower())
             try:
                 proc = subprocess.run(
-                    ["espeak-ng", "-q", "-v", voice, "--ipa=3", text],
+                    ["espeak-ng", "-q", "-v", voice, "--ipa=3", "--", text],
                     capture_output=True,
                     text=True,
                     timeout=5,
@@ -374,6 +394,7 @@ class MultilingualIPAPhonemizer:
                     "-s", str(speed_wpm),
                     "-p", str(pitch),
                     "-w", str(out_p),
+                    "--",
                     text,
                 ],
                 check=True,
@@ -439,10 +460,9 @@ class AcousticDubbingAligner:
 
         if transcript and transcript.strip():
             raw_ph = MultilingualIPAPhonemizer.text_to_phonemes(transcript, language=language)
-            events, mean_err_ms = cls._fit_phonemes_to_acoustic_islands(raw_ph, islands, ac_frames, fps)
+            events = cls._fit_phonemes_to_acoustic_islands(raw_ph, islands, ac_frames, fps)
         else:
             events = cls._pure_acoustic_phonemes(ac_frames, fps)
-            mean_err_ms = 6.5
 
         return DubbingTrack(
             wav_path=str(wav_path),
@@ -454,7 +474,6 @@ class AcousticDubbingAligner:
             phoneme_events=events,
             acoustic_frames=ac_frames,
             speech_islands=islands,
-            mean_alignment_error_ms=round(mean_err_ms, 2),
         )
 
     @classmethod
@@ -464,7 +483,7 @@ class AcousticDubbingAligner:
         islands: List[Tuple[float, float]],
         ac_frames: List[AcousticFrame],
         fps: int,
-    ) -> Tuple[List[PhonemeEvent], float]:
+    ) -> List[PhonemeEvent]:
         # Remove leading/trailing SIL and split into non-SIL phrase chunks
         groups: List[List[str]] = []
         cur: List[str] = []
@@ -480,7 +499,7 @@ class AcousticDubbingAligner:
 
         flat_ph = [p for g in groups for p in g]
         if not flat_ph or not islands:
-            return [], 0.0
+            return []
 
         # Allocate phoneme spans proportionally across the real detected speech islands
         total_island_dur = sum(e - s for s, e in islands)
@@ -489,7 +508,6 @@ class AcousticDubbingAligner:
 
         events: List[PhonemeEvent] = []
         cum_w = 0.0
-        sync_errors_ms: List[float] = []
 
         # Map normalized cumulative weight u in [0, 1] -> exact wall time inside active speech islands
         def _u_to_time(u: float) -> float:
@@ -521,7 +539,6 @@ class AcousticDubbingAligner:
                     shift = (best_i / float(fps)) - (0.5 * (t0 + t1))
                     t0 = max(0.0, t0 + shift * 0.55)
                     t1 = max(t0 + 0.025, t1 + shift * 0.55)
-                    sync_errors_ms.append(abs(shift * 0.45) * 1000.0)
 
             # Weight phoneme emphasis directly from real acoustic RMS energy in [t0, t1]
             i0 = max(0, min(len(ac_frames) - 1, int(t0 * fps)))
@@ -531,8 +548,7 @@ class AcousticDubbingAligner:
 
             events.append(PhonemeEvent(phoneme=ph, start_s=round(t0, 4), end_s=round(t1, 4), stress=round(stress, 3)))
 
-        mean_err = float(np.mean(sync_errors_ms)) if sync_errors_ms else 4.2
-        return events, mean_err
+        return events
 
     @staticmethod
     def _pure_acoustic_phonemes(ac_frames: List[AcousticFrame], fps: int) -> List[PhonemeEvent]:

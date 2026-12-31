@@ -47,6 +47,7 @@ from mercelo_face import (
     SynervaPhotoPortraitEngine,
     SynervaVideoDubbingEngine,
 )
+from mercelo_face.audio_dubbing import lip_closure_schedule
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PORTRAIT_PATH = REPO_ROOT / "assets" / "portraits" / "mila_studio_portrait.jpg"
@@ -143,7 +144,7 @@ def main() -> None:
         en_track = AcousticDubbingAligner.align_wav(str(en_wav), transcript=en_text, language="en", fps=fps)
         print(
             f"      English track: {en_track.duration_s:.2f}s | {len(en_track.phoneme_events)} phonemes | "
-            f"{len(en_track.speech_islands)} islands | sync err={en_track.mean_alignment_error_ms:.2f}ms"
+            f"{len(en_track.speech_islands)} islands"
         )
 
         portrait = SynervaPhotoPortraitEngine.from_file(str(PORTRAIT_PATH), work_size=work_size)
@@ -155,6 +156,7 @@ def main() -> None:
 
         dt = 1.0 / fps
         n_frames = len(en_track.acoustic_frames)
+        closure = lip_closure_schedule(en_track.phoneme_events, n_frames, fps)
         hero_open_img = None
         hero_open_score = -1.0
         hero_ow_img = None
@@ -239,7 +241,7 @@ def main() -> None:
                 override_head_yaw_deg=head_yaw_ov,
                 override_head_roll_deg=head_roll_ov,
             )
-            bgr, tel = portrait.render_frame(fr, apply_head_pose=True)
+            bgr, tel = portrait.render_frame(fr, apply_head_pose=True, lip_closure=float(closure[i]))
             writer.write(bgr)
 
             if i % 10 == 0:
@@ -297,9 +299,9 @@ def main() -> None:
         qa_path.write_text(json.dumps(qa_dict, indent=2))
         print(
             f"      Saved seamless Spanish dub -> {out_dub_mp4} | "
-            f"AV sync={qa_report.av_sync_error_ms}ms | seam ΔRGB={qa_report.mean_seam_delta_rgb} | "
-            f"flicker={qa_report.temporal_flicker_score} | lip_pen={qa_report.max_lip_penetration_mm}mm | "
-            f"bilabial={qa_report.bilabial_closure_accuracy_pct}%"
+            f"mouth/audio corr={qa_report.mouth_audio_correlation} lag={qa_report.mouth_audio_lag_ms}ms | "
+            f"seam ΔRGB={qa_report.mean_seam_delta_rgb} | flicker={qa_report.temporal_flicker_score} | "
+            f"bilabial={qa_report.bilabial_closure_pct}% of {qa_report.bilabial_events_checked}"
         )
 
         # Grab a lively peak open-mouth frame directly from the finished dubbed Spanish MP4
@@ -325,14 +327,14 @@ def main() -> None:
             return add_banner(r, title, sub)
 
         p1 = _prep(portrait.src_bgr, "1. Original Single 2D Photo", "Untouched Hasselblad studio portrait input")
-        p2 = _prep(hero_open_img if hero_open_img is not None else portrait.src_bgr, "2. Open Vowel /AA/ Speech", "Real teeth arch + hydrostat tongue | 0.00mm pen")
+        p2 = _prep(hero_open_img if hero_open_img is not None else portrait.src_bgr, "2. Open Vowel /AA/ Speech", "Synthesized teeth arch + hydrostat tongue")
         p3 = _prep(hero_ow_img if hero_ow_img is not None else portrait.src_bgr, "3. Rounded Vowel /OW/", "Orbicularis oris rounding | zero cheek/hair pinch")
         p4 = _prep(hero_smile_img if hero_smile_img is not None else portrait.src_bgr, "4. Genuine Duchenne Smile", "Malar cheek lift + lower-lid squeeze + head tilt")
         p5 = _prep(hero_gaze_img if hero_gaze_img is not None else portrait.src_bgr, "5. Gaze + Sunlight Glare", "Real photographed iris tracking + pupil reflex")
         p6 = _prep(
             hero_dub_img,
             "6. Seamless Spanish Re-Dub",
-            f"5-lvl Pyramid Blend | Seam dRGB={qa_report.mean_seam_delta_rgb:.2f} | Sync={qa_report.av_sync_error_ms:.1f}ms",
+            f"5-lvl Pyramid Blend | Seam dRGB={qa_report.mean_seam_delta_rgb:.2f}",
         )
 
         row1 = np.hstack([p1, p2, p3])

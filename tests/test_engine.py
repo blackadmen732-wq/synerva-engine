@@ -698,7 +698,10 @@ def test_real_wav_acoustic_analyzer_and_multilingual_dubbing_aligner(tmp_path):
 
     assert len(track_en.speech_islands) >= 2
     assert len(track_en.phoneme_events) >= 10
-    assert track_en.mean_alignment_error_ms <= 25.0
+    assert all(
+        any(s - 0.05 <= ev.start_s <= e + 0.05 for s, e in track_en.speech_islands)
+        for ev in track_en.phoneme_events
+    ), "every phoneme must start inside detected speech"
     assert len(track_es.phoneme_events) >= 10
     assert len(track_pure.phoneme_events) >= 6
 
@@ -708,7 +711,7 @@ def test_real_wav_acoustic_analyzer_and_multilingual_dubbing_aligner(tmp_path):
     assert len(es_timeline) >= 8
 
 
-def test_2d_single_photo_anatomical_portrait_engine_and_neural_export():
+def test_2d_single_photo_anatomical_portrait_engine_and_neural_export(face_detector):
     from pathlib import Path
     from mercelo_face import SynervaPhotoPortraitEngine
 
@@ -741,7 +744,7 @@ def test_2d_single_photo_anatomical_portrait_engine_and_neural_export():
     assert latent["lip_penetration_mm"] == 0.0
 
 
-def test_seamless_multiband_video_dubbing_and_seam_qa_audit(tmp_path):
+def test_seamless_multiband_video_dubbing_and_seam_qa_audit(tmp_path, face_detector):
     from pathlib import Path
     import cv2
     from mercelo_face import (
@@ -787,9 +790,9 @@ def test_seamless_multiband_video_dubbing_and_seam_qa_audit(tmp_path):
     )
     assert out_mp4.exists() and out_mp4.stat().st_size > 5_000
     assert report.frames_processed == 12
-    assert report.max_lip_penetration_mm == 0.0
+    assert report.frames_without_face == 0
     assert report.mean_seam_delta_rgb < 8.0
-    assert report.source_upper_face_preserved is True
+    assert report.upper_face_delta_rgb is not None and report.upper_face_delta_rgb < 8.0
     assert report.pyramid_levels == 5
 
 

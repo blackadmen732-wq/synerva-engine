@@ -4,14 +4,36 @@
 
 Instead of stitching together disconnected lip-sync boxes and canned blendshapes, Synerva drives **both real 3D anatomical geometry AND any real 2D photograph or talking video** from one unified neuromusculoskeletal nervous system: skull, articulating mandible, 32 split teeth, 37 3D facial/neck muscles, SMAS/galea fascia, 10 fat pads, multi-layer eyeballs with dynamic iris/pupil reflex, constant-volume muscular hydrostat tongue, cervical spine, and rib-cage respiration.
 
-## Photorealistic 2D Single-Photo Animation & Seamless Multilingual Video Dubbing
+## Quick start: the web app
 
-Drive **any single 2D human photograph** (zero 3D clay/mannequin look!) or **re-dub any real talking video into 100+ languages** without the telltale "pasted rectangular mouth box":
+Upload a photo or video, type the words, get a video back.
+
+```bash
+sudo apt-get install -y espeak-ng ffmpeg libgl1 libgles2 libegl1   # Debian/Ubuntu
+python3 -m venv .venv
+.venv/bin/pip install -e ".[app]"
+.venv/bin/synerva                                                  # http://localhost:8000
+```
+
+- Languages: English, Spanish, French, German, Italian, Portuguese, Japanese, Mandarin. Nothing is translated: write the script in the language you pick.
+- A basic `espeak-ng` voice reads the text unless you upload your own recording.
+- The app also serves the anatomy lab (`/studio`), where **Speak with real engine** draws frames computed by the Python engine.
+- It has no login and listens on your machine only. Do not expose it to a network you do not trust.
+
+## Photorealistic 2D Single-Photo Animation & Multilingual Video Dubbing
+
+Animate a single 2D photograph, or re-dub a talking video, driven by the same engine as the 3D character:
 
 ![Synerva 2D Single-Photo Anatomical Portrait & Seamless Spanish Video Dubbing Showcase](renders/synerva_photo_and_dubbing_showcase.png)
 
-- **Audio-Synced Single-Photo Talking Demo (English):** [`renders/synerva_photo_demo.mp4`](renders/synerva_photo_demo.mp4) (`640×640`, `24 fps`, `10.96s` H.264 + AAC speech audio — driven from 1 studio photo [`assets/portraits/mila_studio_portrait.jpg`](assets/portraits/mila_studio_portrait.jpg))
-- **Seamless Multilingual Re-Dubbing Demo (English → Spanish):** [`renders/synerva_dubbing_demo.mp4`](renders/synerva_dubbing_demo.mp4) (`640×640`, `24 fps`, `8.50s` H.264 + AAC Spanish audio — 5-level Multi-Band Laplacian Pyramid blend across an organic lower-face/cheek/jaw/neck feather mask: **`1.168` seam ΔRGB**, **`1.097` temporal flicker**, **`11.27 ms` AV sync**, **`100.0%` bilabial M/B/P closure**, **`0.000 mm` lip penetration**)
+- **Single-Photo Talking Demo (English):** [`renders/synerva_photo_demo.mp4`](renders/synerva_photo_demo.mp4) (`640×640`, `24 fps`, H.264 + AAC, driven from 1 studio photo [`assets/portraits/mila_studio_portrait.jpg`](assets/portraits/mila_studio_portrait.jpg))
+- **Re-Dubbing Demo (English → Spanish):** [`renders/synerva_dubbing_demo.mp4`](renders/synerva_dubbing_demo.mp4) (`640×640`, `24 fps`, `8.50s`). Its source is the photo demo above, not camera footage.
+
+### Known limits
+
+- Teeth and the inside of the mouth look synthetic, especially on wide vowels.
+- Speech sounds are placed by spreading the script across the detected speech, not by locating each one in the audio, so lip timing is approximate.
+- Dubbing has only been checked on video this engine generated. Expect problems with head turns, hands over the face, or poor lighting.
 
 ## 3D 8-Layer Anatomical Reference Character & NVIDIA Warp Volumetric Physics
 
@@ -25,9 +47,9 @@ Drive **any single 2D human photograph** (zero 3D clay/mannequin look!) or **re-
 
 | Module / Phase | Files | Capabilities |
 |---|---|---|
-| **Real Acoustic & Multilingual Dubbing Aligner** | `mercelo_face/audio_dubbing.py`, `mercelo_face/articulatory.py` | Real `.wav` acoustic analysis (`RMS`, `F1`/`F2` formant proxies, sibilance, plosive burst onset, `F0` pitch, voiced islands), `espeak-ng` 100+ language IPA phonemizer mapped onto Synerva's 56-phoneme atlas, dynamic audio-to-phoneme island locking (`<= 15 ms`), and zero-transcript pure-acoustic fallback |
+| **Real Acoustic & Multilingual Dubbing Aligner** | `mercelo_face/audio_dubbing.py`, `mercelo_face/articulatory.py` | Real `.wav` acoustic analysis (`RMS`, `F1`/`F2` formant proxies, sibilance, plosive burst onset, `F0` pitch, voiced islands), `espeak-ng` IPA phonemizer mapped onto Synerva's 56-phoneme atlas, phonemes spread across detected speech segments (an estimate, not forced alignment), and zero-transcript pure-acoustic fallback |
 | **2D Single-Photo Photorealistic Portrait Engine** | `mercelo_face/photo_portrait.py`, `assets/portraits/mila_studio_portrait.jpg`, `assets/models/face_landmarker.task` | Drives **any real 2D photograph** directly from Synerva's 8-layer anatomy via 478-point MediaPipe facial+iris landmarks, corner-continuous monotonic split-lip cubic warping (zero double-lip ghosting), lighting-matched warm ivory maxillary/mandibular teeth + hydrostat tongue, living photographed irises + pupil light reflex + eyelids, dermal fold micro-shading, shoulder-anchored cervical head motion, and LivePortrait/3DGS neural driving latent export |
-| **Seamless Multi-Band Video Dubbing Engine** | `mercelo_face/video_dubbing.py`, `scripts/render_photo_and_dubbing_demos.py`, `renders/dubbing_qa_report.json` | Eliminates the "pasted mouth box" in video dubbing via per-frame 478-landmark tracking + EMA stabilization, live upper-face identity & Duchenne expression preservation, `120 Hz` physics sub-stepping, organic lower-face/cheek/jaw/neck feather mask + local color/illumination ring matching, **5-level Multi-Band Laplacian Pyramid blending**, synchronized `ffmpeg` H.264/AAC muxing, and automated `DubbingQualityReport` QA audit |
+| **Seamless Multi-Band Video Dubbing Engine** | `mercelo_face/video_dubbing.py`, `scripts/render_photo_and_dubbing_demos.py`, `renders/dubbing_qa_report.json` | Eliminates the "pasted mouth box" in video dubbing via per-frame 478-landmark tracking + EMA stabilization, live upper-face identity & Duchenne expression preservation, `120 Hz` physics sub-stepping, organic lower-face/cheek/jaw/neck feather mask + local color/illumination ring matching, **5-level Multi-Band Laplacian Pyramid blending**, `ffmpeg` H.264/AAC muxing, and a `DubbingQualityReport` measured from the output pixels and audio |
 | **Phase 1 — 8-Layer 3D Reference Character** | `blender_addon/synerva_blender/character_builder.py`, `assets/synerva_reference_mila.blend`, `assets/cc_by/` | Builds 8 structured Blender collections (`01_Skeleton`–`08_Respiratory`): CC-BY 4.0 quad facial skin (`5,965` verts), fitted cranium + articulating TMJ mandible + 32 split teeth, 37 sculpted 3D muscle bellies, SMAS/galea/ligaments, 10 fat pads, multi-layer eyeballs with dynamic `Pupil_Radius_CM` shader, deformable hydrostat tongue, Cycles SSS skin shader with optional real photographic portrait UV projection (`Synerva_Portrait_UV`), `synerva_strain` wrinkle bump & `XRay_Cut_X` cutaway |
 | **Phase 2 — NVIDIA Warp Volumetric Physics** | `mercelo_face/warp_physics.py`, `blender_addon/synerva_blender/warp_baker.py` | 5 compiled `@wp.kernel` GPU/CPU kernels (`warp-lang`): C1–C7 cervical spine, TMJ jaw hinge + condyle slide, anisotropic 3D muscle contraction + volume-preserving cheek/fat bulge, Jacobi XPBD soft-tissue edge elasticity using 9 calibrated regional stiffnesses, hard 3D eyeball & unilateral lip SDF non-penetration (`0.000 mm` verified), and per-vertex dermal wrinkle strain |
 | **Phase 3 — Native Blender 4.0+ Plugin** | `blender_addon/synerva_blender/__init__.py` | Native `VIEW_3D` `Synerva NFD` N-panel with character selector (`Mila`, `Marcus`, `Elena`), 8-layer builder (with optional portrait skin projection), dialogue speech & 7 ocular blink behaviors, 3 production modes, per-muscle overrides, layer toggles, X-Ray cutaway slider, `60–480 Hz` Warp physics baker, anatomical QA audit, and **Section 6: Photo-to-Video & Seamless Dubbing** controls |
@@ -38,17 +60,16 @@ Drive **any single 2D human photograph** (zero 3D clay/mannequin look!) or **re-
 
 ---
 
-## Quick Start & Verification
+## Development & Verification
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -e ".[dev,portrait]"
+.venv/bin/pip install -e ".[dev,app]"
 
-# Run the full 33-test verification suite (core anatomy, NVIDIA Warp 3D solver, Phase 5 full body,
-# real-WAV multilingual dubbing, 2D single-photo portrait engine, multi-band video dubbing, fast inverse tracker)
-.venv/bin/pytest -v
+# Tests. SYNERVA_STRICT_TESTS=1 fails, rather than skips, when a tool or the face detector is missing.
+SYNERVA_STRICT_TESTS=1 .venv/bin/pytest -v
 
-# Animate Mila's single 2D studio photo (English audio) + Seamless Spanish Re-Dubbing + 6-panel showcase
+# Regenerate the photo demo, Spanish re-dub, QA report and 6-panel showcase
 .venv/bin/python scripts/render_photo_and_dubbing_demos.py
 
 # Run the controlled A/B benchmark vs. unconstrained 52-ARKit linear baseline
@@ -69,9 +90,8 @@ blender --background --python scripts/render_30s_cinematic_demo.py
 
 ## Verified Metrics (Measured, Not Estimated)
 
-- **Test Suite:** `33 / 33` passing (`0` failures) across core anatomy, physics, ocular, fast Broyden inverse biomechanics video tracking, 10-scenario stress suite (`2,075` frames), NVIDIA Warp 3D volumetric solver, Phase 5 full-body coupling, real-WAV multilingual dubbing aligner, 2D single-photo portrait synthesis, and 5-level multi-band video dubbing QA
-- **Seamless Spanish Re-Dubbing Audit (`renders/dubbing_qa_report.json`):** `204` frames (`8.50s` @ `24 fps`, `120 Hz` physics sub-steps), **`11.27 ms`** AV sync error, **`1.168`** mean seam boundary ΔRGB (`1.666` max — zero visible patch edge), **`1.097`** seam-ring temporal flicker, **`100.0%`** bilabial `M/B/P` closure accuracy, **`0.000 mm`** lip penetration, synced H.264 + AAC audio muxed
-- **2D Single-Photo Demo (`renders/synerva_photo_demo.mp4`):** `640×640`, `24 fps`, `10.96s` H.264 + `44.1 kHz` AAC speech audio (`1.0 MB`), live photographed iris gaze tracking + pupillary light reflex + warm ivory maxillary teeth + hydrostat tongue + LivePortrait/3DGS neural driving latent export (`renders/synerva_neural_portrait_latents_sample.json`)
+- **Test Suite:** run by GitHub Actions on every pull request, on Python 3.10 and 3.13
+- **Spanish Re-Dubbing Demo (`renders/dubbing_qa_report.json`):** `204` frames, lips visibly close on `100%` of `5` expected `M/B/P` sounds, mouth/loudness correlation `0.673` at `0 ms` lag, seam ΔRGB `1.167` mean (`1.662` max), upper-face ΔRGB `0.608`. The `M/B/P` times are the aligner's estimate, so this checks the rendering rather than timing accuracy.
 - **3D NVIDIA Warp Volumetric Bake (`240 Hz`, `5,965` skin verts / `17,761` edges):** `0.000 mm` max eyeball penetration, `0.000 mm` max lip penetration, live compressive dermal wrinkle strain `[0.0, 1.0]`
 - **Blender 4.0+ Add-on Integration:** Verified live headless `register()`, `synerva.build_reference_character` (with `Synerva_Portrait_UV` & `synerva_photo_mask`), `synerva.bake_warp_physics`, `synerva.inspect_anatomy_qa`, and `unregister()`
 - **30s Cycles 3D Demonstration Video:** [`renders/synerva_30s_demo.mp4`](renders/synerva_30s_demo.mp4) (`960×540`, `24 fps`, `29.83s`, H.264 `yuv420p`, `5.6 MB`) + 6 high-resolution `960×540` `24 spp` hero stills in `renders/hero_stills/`
