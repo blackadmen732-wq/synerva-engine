@@ -32,6 +32,7 @@ Animate a single 2D photograph, or re-dub a talking video, driven by the same en
 ### Known limits
 
 - Teeth and the inside of the mouth look synthetic, especially on wide vowels.
+- Blinks can look wrong for a frame, with dark lines across the half-closed eye.
 - Speech sounds are placed by spreading the script across the detected speech, not by locating each one in the audio, so lip timing is approximate.
 - Dubbing has only been checked on video this engine generated. Expect problems with head turns, hands over the face, or poor lighting.
 
