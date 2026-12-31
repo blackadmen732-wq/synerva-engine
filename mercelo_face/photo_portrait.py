@@ -39,9 +39,13 @@ try:
     import mediapipe as mp
     from mediapipe.tasks import python as mp_python
     from mediapipe.tasks.python import vision as mp_vision
-    _HAS_MEDIAPIPE = True
-except Exception:
-    _HAS_MEDIAPIPE = False
+    _MEDIAPIPE_ERROR: Optional[BaseException] = None
+except Exception as exc:
+    _MEDIAPIPE_ERROR = exc
+
+
+class FaceDetectorUnavailableError(RuntimeError):
+    """MediaPipe, its system libraries or its model file cannot be loaded."""
 
 
 # Exact MediaPipe 478-landmark anatomical index loops
@@ -110,14 +114,26 @@ class MediaPipeAnatomicalDetector:
     def __init__(self, model_path: Optional[str] = None) -> None:
         self.model_path = Path(model_path) if model_path else default_landmarker_model_path()
         self._detector = None
-        if _HAS_MEDIAPIPE and self.model_path.exists():
-            opts = mp_vision.FaceLandmarkerOptions(
-                base_options=mp_python.BaseOptions(model_asset_path=str(self.model_path)),
-                output_face_blendshapes=True,
-                output_facial_transformation_matrixes=True,
-                num_faces=1,
-            )
+        if _MEDIAPIPE_ERROR is not None:
+            raise FaceDetectorUnavailableError(
+                "Face detection needs MediaPipe. Install it with: pip install -e '.[portrait]' "
+                f"(import failed: {_MEDIAPIPE_ERROR})"
+            ) from _MEDIAPIPE_ERROR
+        if not self.model_path.exists():
+            raise FaceDetectorUnavailableError(f"Face landmarker model not found: {self.model_path}")
+        opts = mp_vision.FaceLandmarkerOptions(
+            base_options=mp_python.BaseOptions(model_asset_path=str(self.model_path)),
+            output_face_blendshapes=True,
+            output_facial_transformation_matrixes=True,
+            num_faces=1,
+        )
+        try:
             self._detector = mp_vision.FaceLandmarker.create_from_options(opts)
+        except OSError as exc:
+            raise FaceDetectorUnavailableError(
+                f"MediaPipe could not load a system library ({exc}). "
+                "On Debian/Ubuntu run: apt-get install libgles2 libegl1"
+            ) from exc
 
     def close(self) -> None:
         if self._detector is not None:
@@ -136,7 +152,7 @@ class MediaPipeAnatomicalDetector:
     def detect_bgr(self, img_bgr: np.ndarray) -> Optional[DetectedFaceRig]:
         h, w = img_bgr.shape[:2]
         if self._detector is None:
-            return self._synthetic_fallback_rig(img_bgr)
+            raise FaceDetectorUnavailableError("The face detector has already been closed.")
 
         rgb = np.ascontiguousarray(cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB))
         mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
@@ -195,60 +211,6 @@ class MediaPipeAnatomicalDetector:
             face_bbox=bbox,
             skin_rgb_mean=(float(skin_rgb[0]), float(skin_rgb[1]), float(skin_rgb[2])),
             lip_rgb_mean=(float(lip_rgb[0]), float(lip_rgb[1]), float(lip_rgb[2])),
-        )
-
-    @staticmethod
-    def _synthetic_fallback_rig(img_bgr: np.ndarray) -> DetectedFaceRig:
-        """Clean canonical fallback rig if MediaPipe model is absent (for unit tests on synthetic images)."""
-        h, w = img_bgr.shape[:2]
-        pts = np.zeros((478, 2), dtype=np.float32)
-        pts[:, 0] = w * 0.5
-        pts[:, 1] = h * 0.5
-        pts[_IRIS_R_CENTER] = [w * 0.41, h * 0.41]
-        pts[_IRIS_L_CENTER] = [w * 0.59, h * 0.41]
-        for k, ang in enumerate((0, 90, 180, 270)):
-            r = w * 0.018
-            pts[_IRIS_R_RING[k]] = [w * 0.41 + r * math.cos(math.radians(ang)), h * 0.41 + r * math.sin(math.radians(ang))]
-            pts[_IRIS_L_RING[k]] = [w * 0.59 + r * math.cos(math.radians(ang)), h * 0.41 + r * math.sin(math.radians(ang))]
-        # Place lip contours smoothly
-        for i, idx in enumerate(_LIP_UPPER_INNER):
-            u = i / max(len(_LIP_UPPER_INNER) - 1, 1)
-            pts[idx] = [w * (0.43 + 0.14 * u), h * (0.61 - 0.004 * math.sin(u * math.pi))]
-        for i, idx in enumerate(_LIP_LOWER_INNER):
-            u = i / max(len(_LIP_LOWER_INNER) - 1, 1)
-            pts[idx] = [w * (0.43 + 0.14 * u), h * (0.61 + 0.004 * math.sin(u * math.pi))]
-        for i, idx in enumerate(_LIP_UPPER_OUTER):
-            u = i / max(len(_LIP_UPPER_OUTER) - 1, 1)
-            pts[idx] = [w * (0.42 + 0.16 * u), h * (0.595 - 0.012 * math.sin(u * math.pi))]
-        for i, idx in enumerate(_LIP_LOWER_OUTER):
-            u = i / max(len(_LIP_LOWER_OUTER) - 1, 1)
-            pts[idx] = [w * (0.42 + 0.16 * u), h * (0.625 + 0.015 * math.sin(u * math.pi))]
-        for i, idx in enumerate(_EYE_R_UPPER):
-            u = i / max(len(_EYE_R_UPPER) - 1, 1)
-            pts[idx] = [w * (0.36 + 0.10 * u), h * (0.41 - 0.022 * math.sin(u * math.pi))]
-        for i, idx in enumerate(_EYE_R_LOWER):
-            u = i / max(len(_EYE_R_LOWER) - 1, 1)
-            pts[idx] = [w * (0.36 + 0.10 * u), h * (0.41 + 0.016 * math.sin(u * math.pi))]
-        for i, idx in enumerate(_EYE_L_UPPER):
-            u = i / max(len(_EYE_L_UPPER) - 1, 1)
-            pts[idx] = [w * (0.54 + 0.10 * u), h * (0.41 - 0.022 * math.sin(u * math.pi))]
-        for i, idx in enumerate(_EYE_L_LOWER):
-            u = i / max(len(_EYE_L_LOWER) - 1, 1)
-            pts[idx] = [w * (0.54 + 0.10 * u), h * (0.41 + 0.016 * math.sin(u * math.pi))]
-        for i, idx in enumerate(_BROW_R):
-            u = i / max(len(_BROW_R) - 1, 1)
-            pts[idx] = [w * (0.34 + 0.13 * u), h * (0.35 - 0.012 * math.sin(u * math.pi))]
-        for i, idx in enumerate(_BROW_L):
-            u = i / max(len(_BROW_L) - 1, 1)
-            pts[idx] = [w * (0.53 + 0.13 * u), h * (0.35 - 0.012 * math.sin(u * math.pi))]
-        pts[152] = [w * 0.50, h * 0.72]
-        return DetectedFaceRig(
-            width=w, height=h, landmarks_px=pts, landmarks_z=np.zeros(478, dtype=np.float32),
-            arkit_52={}, interpupillary_px=w * 0.18, mouth_width_px=w * 0.16,
-            mouth_center_px=(w * 0.50, h * 0.61), eye_center_R_px=(w * 0.41, h * 0.41),
-            eye_center_L_px=(w * 0.59, h * 0.41), iris_radius_R_px=w * 0.018, iris_radius_L_px=w * 0.018,
-            face_bbox=(int(w * 0.28), int(h * 0.18), int(w * 0.72), int(h * 0.74)),
-            skin_rgb_mean=(195.0, 148.0, 126.0), lip_rgb_mean=(178.0, 112.0, 108.0),
         )
 
 
@@ -461,7 +423,7 @@ class SynervaPhotoPortraitEngine:
     # -----------------------------------------------------------------------
 
     def _compute_anatomical_flow_grids(
-        self, frame: FacialFrame, apply_head_pose: bool = True
+        self, frame: FacialFrame, apply_head_pose: bool = True, lip_closure: float = 0.0
     ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, Dict[str, float]]:
         """
         Computes TWO smooth, C^2 continuous displacement grids on `(gh, gw)`:
@@ -477,7 +439,7 @@ class SynervaPhotoPortraitEngine:
         mx, my = self.rig.mouth_center_px
 
         jaw_open_deg = float(frame.jaw.open_deg)
-        bilabial = float(frame.lip_contact.bilabial_seal_strength)
+        bilabial = max(float(frame.lip_contact.bilabial_seal_strength), float(lip_closure))
         labiodental = float(frame.lip_contact.labiodental_contact)
         # Physiologically realistic speech jaw opening (~0.56 mm/deg -> crisp natural opening without caricature)
         eff_jaw_drop_px = min(ipd * 0.135, jaw_open_deg * 0.56 * px_mm) * (1.0 - 0.92 * bilabial)
@@ -967,14 +929,19 @@ class SynervaPhotoPortraitEngine:
         dy_ref = cv2.remap(dy_full, map_x, map_y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         return cv2.remap(self.src_bgr, fx_full - dx_ref, fy_full - dy_ref, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
 
-    def render_frame(self, frame: FacialFrame, apply_head_pose: bool = True) -> Tuple[np.ndarray, Dict[str, float]]:
+    def render_frame(
+        self, frame: FacialFrame, apply_head_pose: bool = True, lip_closure: float = 0.0
+    ) -> Tuple[np.ndarray, Dict[str, float]]:
         """
         Renders one photorealistic BGR video frame directly from a Synerva `FacialFrame`.
         Uses monotonic split-lip compositing where `lo_in` is sampled from the EXACT same
         corner-tapered `(dx_l, dy_l)` flow field as `img_lower`, guaranteeing seamless
         commissure continuity, zero double-lip ghosting, and natural warm oral synthesis!
+
+        `lip_closure` (0..1) closes the lips even while the jaw is open; see
+        `audio_dubbing.lip_closure_schedule`.
         """
-        dx_u, dy_u, dx_l, dy_l, meta = self._compute_anatomical_flow_grids(frame, apply_head_pose=apply_head_pose)
+        dx_u, dy_u, dx_l, dy_l, meta = self._compute_anatomical_flow_grids(frame, apply_head_pose, lip_closure)
 
         # Sample inner-lip contours from the EXACT SAME flow fields that warp `img_upper` & `img_lower`!
         up_in = self._sample_flow_at_points(dx_u, dy_u, self.rig.landmarks_px[_LIP_UPPER_INNER])

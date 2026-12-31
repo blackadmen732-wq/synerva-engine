@@ -22,9 +22,25 @@ portrait = [
 gpu = [
     "torch>=2.3.0",
 ]
+app = [
+    "mercelo-face-engine[portrait]",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "python-multipart>=0.0.9",
+]
 dev = [
     "pytest>=8.0.0",
+    "httpx>=0.27",
 ]
+
+[project.scripts]
+synerva = "mercelo_face.webapp.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["mercelo_face", "mercelo_face.*"]
+
+[tool.setuptools.package-data]
+"mercelo_face.webapp" = ["static/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

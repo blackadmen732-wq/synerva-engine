@@ -183,6 +183,7 @@ except ImportError:  # pragma: no cover - embedded runtimes without warp-lang
 try:
     from .photo_portrait import (
         DetectedFaceRig,
+        FaceDetectorUnavailableError,
         MediaPipeAnatomicalDetector,
         SynervaPhotoPortraitEngine,
     )
@@ -196,6 +197,7 @@ try:
     _PORTRAIT_EXPORTS = [
         "DetectedFaceRig",
         "DubbingQualityReport",
+        "FaceDetectorUnavailableError",
         "MediaPipeAnatomicalDetector",
         "SynervaPhotoPortraitEngine",
         "SynervaVideoDubbingEngine",
