@@ -238,12 +238,14 @@ def _make_hair_material(name: str = "Synerva_Hair_Mat", rgb=(0.055, 0.038, 0.030
     return mat
 
 
-def _make_photoreal_skin_material() -> bpy.types.Material:
+def _make_photoreal_skin_material(portrait_texture_path: Optional[str] = None) -> bpy.types.Material:
     """
     Photorealistic Cycles Skin Shader with:
       - Random-Walk Subsurface Scattering (warm human dermal profile)
       - Anatomical color zones via vertex color attribute `synerva_albedo` (skin, warm cheek blush,
         natural rose lip vermilion, subtle brow & lash-line shading)
+      - Optional real photographic portrait projection (`portrait_texture_path`) blended cleanly
+        across the front-facing facial skin onto Cycles SSS for photo-real 3D digital doubles!
       - Fine dermal micro-pore procedural bump + live Warp vertex strain wrinkle bump (`synerva_strain`)
       - Wet-lip specular sheen via vertex attribute `synerva_lip_mask`
       - Animated Half-Face Anatomical X-Ray Cutaway driven by `XRay_Cut_X` Value node
@@ -272,10 +274,34 @@ def _make_photoreal_skin_material() -> bpy.types.Material:
         bsdf.inputs["Coat Weight"].default_value = 0.14
         bsdf.inputs["Coat Roughness"].default_value = 0.22
 
-    # 1. Anatomical base color (painted per-vertex for skin/cheeks/lips/eyelids) + dynamic strain blush
+    # 1. Anatomical base color (painted per-vertex for skin/cheeks/lips/eyelids) + optional real photo projection
     attr_col = nodes.new("ShaderNodeAttribute")
     attr_col.attribute_name = "synerva_albedo"
-    attr_col.location = (-500, 320)
+    attr_col.location = (-680, 320)
+
+    base_color_out = attr_col.outputs["Color"]
+    if portrait_texture_path and Path(portrait_texture_path).exists():
+        uv_node = nodes.new("ShaderNodeUVMap")
+        uv_node.uv_map = "Synerva_Portrait_UV"
+        uv_node.location = (-860, 560)
+
+        img_tex = nodes.new("ShaderNodeTexImage")
+        img_tex.image = bpy.data.images.load(str(Path(portrait_texture_path).resolve()), check_existing=True)
+        img_tex.extension = "EXTEND"
+        img_tex.location = (-620, 560)
+        links.new(uv_node.outputs["UV"], img_tex.inputs["Vector"])
+
+        attr_front = nodes.new("ShaderNodeAttribute")
+        attr_front.attribute_name = "synerva_photo_mask"
+        attr_front.location = (-620, 420)
+
+        photo_mix = nodes.new("ShaderNodeMix")
+        photo_mix.data_type = "RGBA"
+        photo_mix.location = (-360, 380)
+        links.new(attr_front.outputs["Fac"], photo_mix.inputs[0])
+        links.new(attr_col.outputs["Color"], photo_mix.inputs[6])
+        links.new(img_tex.outputs["Color"], photo_mix.inputs[7])
+        base_color_out = photo_mix.outputs[2]
 
     attr_strain = nodes.new("ShaderNodeAttribute")
     attr_strain.attribute_name = "synerva_strain"
@@ -291,7 +317,7 @@ def _make_photoreal_skin_material() -> bpy.types.Material:
     strain_mul.inputs[1].default_value = 0.22
     links.new(attr_strain.outputs["Fac"], strain_mul.inputs[0])
     links.new(strain_mul.outputs["Value"], blush_mix.inputs[0])
-    links.new(attr_col.outputs["Color"], blush_mix.inputs[6])
+    links.new(base_color_out, blush_mix.inputs[6])
     links.new(blush_mix.outputs[2], bsdf.inputs["Base Color"])
 
     # 2. Regional Roughness (lips glossy wet ~0.20, skin satin ~0.40)
@@ -491,10 +517,13 @@ def build_synerva_reference_character(
     assets_dir: str,
     save_blend_path: Optional[str] = None,
     character_name: str = "Mila",
+    portrait_texture_path: Optional[str] = None,
 ) -> Dict[str, object]:
     """
     Constructs the complete 8-layer 3D anatomical reference character in the
     current Blender scene and optionally saves it as a `.blend` file.
+    When `portrait_texture_path` is provided, projects the studio photograph
+    cleanly onto the front-facing 3D skin mesh blended with Cycles SSS!
     """
     assets_path = Path(assets_dir)
     head_glb = assets_path / "head_basemesh.glb"
@@ -584,9 +613,21 @@ def build_synerva_reference_character(
     me_skin.color_attributes.new(name="synerva_albedo", type="FLOAT_COLOR", domain="POINT")
     me_skin.attributes.new(name="synerva_lip_mask", type="FLOAT", domain="POINT")
     me_skin.attributes.new(name="synerva_strain", type="FLOAT", domain="POINT")
+    me_skin.attributes.new(name="synerva_photo_mask", type="FLOAT", domain="POINT")
     col_attr = me_skin.color_attributes["synerva_albedo"]
     lip_attr = me_skin.attributes["synerva_lip_mask"]
     strain_attr = me_skin.attributes["synerva_strain"]
+    photo_attr = me_skin.attributes["synerva_photo_mask"]
+
+    if "Synerva_Portrait_UV" not in me_skin.uv_layers:
+        me_skin.uv_layers.new(name="Synerva_Portrait_UV")
+    uv_layer = me_skin.uv_layers["Synerva_Portrait_UV"]
+    for poly in me_skin.polygons:
+        for loop_idx in poly.loop_indices:
+            v_co = me_skin.vertices[me_skin.loops[loop_idx].vertex_index].co
+            u = 0.50 + float(v_co.x) / 26.0
+            v_uv = 0.50 + (float(v_co.z) - 14.5) / 28.0
+            uv_layer.data[loop_idx].uv = (max(0.02, min(0.98, u)), max(0.02, min(0.98, v_uv)))
 
     for i, v in enumerate(me_skin.vertices):
         x, y, z = v.co.x, v.co.y, v.co.z
@@ -639,11 +680,16 @@ def build_synerva_reference_character(
         if y > -7.55 and abs(x) < 2.35 and 8.8 < z < 12.6 and v.normal.y > -0.25:
             r, g, b = 0.20, 0.06, 0.06
 
+        # Smooth front-facing photographic projection mask (1.0 on front face, smoothly 0.0 on sides/ears/back)
+        front_n = max(0.0, min(1.0, (-float(v.normal.y) - 0.25) / 0.55))
+        face_box = max(0.0, min(1.0, (7.5 - abs(x)) / 2.2)) * max(0.0, min(1.0, (22.5 - z) / 2.5)) * max(0.0, min(1.0, (z - 5.5) / 2.5))
+        photo_attr.data[i].value = front_n * face_box
+
         col_attr.data[i].color = (max(0.0, min(1.0, r)), max(0.0, min(1.0, g)), max(0.0, min(1.0, b)), 1.0)
         lip_attr.data[i].value = lip_w
         strain_attr.data[i].value = 0.0
 
-    skin_mat = _make_photoreal_skin_material()
+    skin_mat = _make_photoreal_skin_material(portrait_texture_path=portrait_texture_path)
     skin_obj.data.materials.clear()
     skin_obj.data.materials.append(skin_mat)
     sub = skin_obj.modifiers.new("Subsurf", "SUBSURF")

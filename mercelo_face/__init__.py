@@ -153,16 +153,65 @@ from .ocular_anatomy import (
     ExtraocularEyeAnatomy,
     GazeTarget,
 )
-from .stress_suite import run_10_scenario_continuous_stress_suite
-from .warp_physics import (
-    CharacterMeshLandmarks,
-    SynervaWarpVolumetricSolver,
-    WarpStepTelemetry,
+from .audio_dubbing import (
+    AcousticDubbingAligner,
+    AcousticFrame,
+    AcousticSpeechAnalyzer,
+    DubbingTrack,
+    MultilingualIPAPhonemizer,
+    load_wav_mono,
+    save_wav_mono,
 )
+from .stress_suite import run_10_scenario_continuous_stress_suite
+
+# Optional NVIDIA Warp GPU/CPU volumetric 3D solver (requires warp-lang)
+try:
+    from .warp_physics import (
+        CharacterMeshLandmarks,
+        SynervaWarpVolumetricSolver,
+        WarpStepTelemetry,
+    )
+    _WARP_EXPORTS = [
+        "CharacterMeshLandmarks",
+        "SynervaWarpVolumetricSolver",
+        "WarpStepTelemetry",
+    ]
+except ImportError:  # pragma: no cover - embedded runtimes without warp-lang
+    _WARP_EXPORTS = []
+
+# Optional CV / portrait & seamless real-video dubbing modules (require opencv-python + mediapipe)
+try:
+    from .photo_portrait import (
+        DetectedFaceRig,
+        MediaPipeAnatomicalDetector,
+        SynervaPhotoPortraitEngine,
+    )
+    from .video_dubbing import (
+        DubbingQualityReport,
+        SynervaVideoDubbingEngine,
+        build_organic_lower_face_blend_mask,
+        compute_seam_delta_rgb,
+        laplacian_pyramid_blend,
+    )
+    _PORTRAIT_EXPORTS = [
+        "DetectedFaceRig",
+        "DubbingQualityReport",
+        "MediaPipeAnatomicalDetector",
+        "SynervaPhotoPortraitEngine",
+        "SynervaVideoDubbingEngine",
+        "build_organic_lower_face_blend_mask",
+        "compute_seam_delta_rgb",
+        "laplacian_pyramid_blend",
+    ]
+except ImportError:  # pragma: no cover - optional CV dependencies
+    _PORTRAIT_EXPORTS = []
 
 __all__ = [
     "ARKIT_52_NAMES",
     "ARKit52ToMuscleLifter",
+    "AcousticDubbingAligner",
+    "AcousticFrame",
+    "AcousticSpeechAnalyzer",
     "AdaptiveResolutionAllocation",
     "AnatomicalConnectionGraph",
     "AnatomicalEdge",
@@ -178,7 +227,6 @@ __all__ = [
     "CalibratedRegionMaterial",
     "CervicalSpineState",
     "CharacterAssetProfile",
-    "CharacterMeshLandmarks",
     "CharacterPersonality",
     "CharacterRegistry",
     "CinematicBakeResult",
@@ -196,6 +244,7 @@ __all__ = [
     "DifferentiableForwardAnatomicalModel",
     "DigitalMotorCortex",
     "DistillationReport",
+    "DubbingTrack",
     "EarScalpCouplingState",
     "EdgeMechanism",
     "ElevenLabsStreamAligner",
@@ -230,6 +279,7 @@ __all__ = [
     "MUSCLE_SPECS",
     "MerceloNFDEngine",
     "MicroRealismState",
+    "MultilingualIPAPhonemizer",
     "MuscleDigitalIdentity",
     "MusclePhysicsEngine",
     "MuscularHydrostatAndLipSolver",
@@ -259,21 +309,23 @@ __all__ = [
     "SpeechIntensity",
     "SpeechTrackClip",
     "StreamingAudioAccumulator",
-    "SynervaWarpVolumetricSolver",
     "TISSUE_CONSTITUTIVE_MODELS",
     "TactileSensoryFrame",
     "TissueMaterialParams",
     "TongueState",
     "UpperBodyAndRespiratoryState",
-    "WarpStepTelemetry",
     "build_example_director_scene",
     "distill_research_physics_to_mobile",
     "elevenlabs_alignment_to_phonemes",
     "export_blender_driver_json",
     "export_ue5_riglogic_json",
     "export_webgpu_stream_json",
+    "load_wav_mono",
     "run_10_scenario_continuous_stress_suite",
     "run_controlled_benchmark",
     "run_full_quality_audit",
+    "save_wav_mono",
     "text_to_phoneme_timeline",
+    *_WARP_EXPORTS,
+    *_PORTRAIT_EXPORTS,
 ]

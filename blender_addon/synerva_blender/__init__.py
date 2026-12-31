@@ -35,9 +35,12 @@ bl_info = {
 
 
 def _ensure_engine_path() -> None:
-    repo_root = str(Path(__file__).resolve().parents[2])
-    if repo_root not in sys.path:
-        sys.path.insert(0, repo_root)
+    repo_root = Path(__file__).resolve().parents[2]
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+    for sp in sorted((repo_root / ".venv" / "lib").glob("python*/site-packages")):
+        if sp.is_dir() and str(sp) not in sys.path:
+            sys.path.append(str(sp))
 
 
 if bpy is not None:
@@ -91,6 +94,30 @@ if bpy is not None:
         show_fascia: BoolProperty(name="03 Fascia", default=True, update=lambda s, c: _set_col_vis("03_Connective_Tissue", s.show_fascia))
         show_muscles: BoolProperty(name="02 Muscles", default=True, update=lambda s, c: _set_col_vis("02_Muscles", s.show_muscles))
         show_skeleton: BoolProperty(name="01 Skeleton", default=True, update=lambda s, c: _set_col_vis("01_Skeleton", s.show_skeleton))
+        portrait_image_path: StringProperty(
+            name="Portrait Photo",
+            subtype="FILE_PATH",
+            default="assets/portraits/mila_studio_portrait.jpg",
+            description="Optional real 2D photograph to animate directly or project onto the 3D skin mesh",
+        )
+        dub_audio_path: StringProperty(
+            name="Dub Audio (.wav)",
+            subtype="FILE_PATH",
+            default="",
+            description="Real .wav speech audio track for acoustic-locked multilingual dubbing",
+        )
+        dub_language: EnumProperty(
+            name="Language",
+            items=[
+                ("en", "English", "English IPA"),
+                ("es", "Spanish", "Spanish IPA"),
+                ("fr", "French", "French IPA"),
+                ("de", "German", "German IPA"),
+                ("ja", "Japanese", "Japanese IPA"),
+                ("it", "Italian", "Italian IPA"),
+            ],
+            default="en",
+        )
 
 
     def _set_col_vis(name: str, visible: bool) -> None:
@@ -116,8 +143,17 @@ if bpy is not None:
             from .character_builder import build_synerva_reference_character
 
             props = context.scene.synerva_settings
-            assets_dir = str(Path(__file__).resolve().parents[2] / "assets" / "cc_by")
-            info = build_synerva_reference_character(assets_dir=assets_dir, character_name=props.character_profile.capitalize())
+            repo_root = Path(__file__).resolve().parents[2]
+            assets_dir = str(repo_root / "assets" / "cc_by")
+            p_tex = Path(props.portrait_image_path)
+            if props.portrait_image_path and not p_tex.is_absolute():
+                p_tex = repo_root / p_tex
+            portrait_arg = str(p_tex) if (props.portrait_image_path and p_tex.exists()) else None
+            info = build_synerva_reference_character(
+                assets_dir=assets_dir,
+                character_name=props.character_profile.capitalize(),
+                portrait_texture_path=portrait_arg,
+            )
             self.report({"INFO"}, f"Built 8-layer Synerva character ({info['skin_vertices']} skin verts, {info['muscle_mesh_count']} muscles)")
             return {"FINISHED"}
 
@@ -169,6 +205,45 @@ if bpy is not None:
             return {"FINISHED"}
 
 
+    class SYNERVA_OT_render_photo_demo(bpy.types.Operator):
+        bl_idname = "synerva.render_photo_portrait_demo"
+        bl_label = "Animate 2D Photo Portrait"
+        bl_description = "Drives the selected 2D photograph with Synerva's 8-layer anatomy & dialogue/audio"
+
+        def execute(self, context):
+            _ensure_engine_path()
+            props = context.scene.synerva_settings
+            repo_root = Path(__file__).resolve().parents[2]
+            p_path = Path(props.portrait_image_path)
+            if not p_path.is_absolute():
+                p_path = repo_root / p_path
+            if not p_path.exists():
+                self.report({"ERROR"}, f"Portrait photo not found: {p_path}")
+                return {"CANCELLED"}
+            try:
+                import cv2
+                from mercelo_face import CognitiveState, ConversationalIntent, MerceloNFDEngine
+                from mercelo_face.photo_portrait import SynervaPhotoPortraitEngine
+            except ImportError as exc:
+                self.report({"ERROR"}, f"Install portrait extras (opencv, mediapipe): {exc}")
+                return {"CANCELLED"}
+
+            portrait = SynervaPhotoPortraitEngine.from_file(str(p_path), work_size=768)
+            eng = MerceloNFDEngine(sample_rate_hz=24)
+            frames = eng.simulate_utterance(
+                props.dialogue_text,
+                intent=ConversationalIntent(state=CognitiveState.WARM, is_speaking=True),
+                fps=24,
+            )
+            out_path = repo_root / "renders" / "synerva_blender_photo_preview.png"
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            peak = max(frames, key=lambda f: f.jaw.open_deg)
+            img, tel = portrait.render_frame(peak)
+            cv2.imwrite(str(out_path), img)
+            self.report({"INFO"}, f"Rendered 2D anatomical photo preview -> {out_path.name} (open={tel['mouth_open_px']}px, pen={tel['lip_penetration_mm']}mm)")
+            return {"FINISHED"}
+
+
     class SYNERVA_PT_main_panel(bpy.types.Panel):
         bl_label = "Synerva NFD Studio"
         bl_idname = "SYNERVA_PT_main_panel"
@@ -215,12 +290,20 @@ if bpy is not None:
             box5.operator("synerva.bake_warp_physics", icon="REC")
             box5.operator("synerva.inspect_anatomy_qa", icon="CHECKMARK")
 
+            box6 = layout.box()
+            box6.label(text="6. Photo-to-Video & Seamless Dubbing", icon="IMAGE_DATA")
+            box6.prop(props, "portrait_image_path")
+            box6.prop(props, "dub_audio_path")
+            box6.prop(props, "dub_language")
+            box6.operator("synerva.render_photo_portrait_demo", icon="RENDER_STILL")
+
 
     CLASSES = (
         SynervaSceneSettings,
         SYNERVA_OT_build_character,
         SYNERVA_OT_bake_warp,
         SYNERVA_OT_inspect_qa,
+        SYNERVA_OT_render_photo_demo,
         SYNERVA_PT_main_panel,
     )
 

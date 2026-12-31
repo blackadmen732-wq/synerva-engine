@@ -429,13 +429,41 @@ def text_to_phoneme_timeline(
     text: str,
     start_s: float = 0.0,
     words_per_minute: float = 155.0,
+    language: str = "en",
+    use_ipa_g2p: bool = False,
 ) -> List[PhonemeEvent]:
     """
-    Converts English text into a timed ARPAbet PhonemeEvent timeline
-    (useful for prototyping and testing when ElevenLabs alignment JSON
-    isn't attached yet). Includes realistic breath pauses on punctuation.
+    Converts text into a timed ARPAbet/IPA PhonemeEvent timeline with realistic
+    breath pauses on punctuation. When `use_ipa_g2p=True` or `language != "en"`,
+    uses Synerva's `MultilingualIPAPhonemizer` (100+ languages via `espeak-ng`)
+    mapped cleanly onto the 56-phoneme articulatory atlas.
     """
     avg_phoneme_s = 60.0 / (words_per_minute * 4.4)
+    if use_ipa_g2p or language.lower().split("-")[0] != "en":
+        from .audio_dubbing import MultilingualIPAPhonemizer
+
+        raw_phs = MultilingualIPAPhonemizer.text_to_phonemes(text, language=language)
+        events_ml: List[PhonemeEvent] = [PhonemeEvent("SIL", start_s, start_s + 0.06, stress=0.0)]
+        t = start_s + 0.06
+        for ph in raw_phs:
+            if ph == "SIL":
+                events_ml.append(PhonemeEvent("BR", t, t + 0.10, stress=0.2))
+                t += 0.10
+                events_ml.append(PhonemeEvent("SIL", t, t + 0.08, stress=0.0))
+                t += 0.08
+                continue
+            if ph in ("P", "B", "T", "D", "K", "G"):
+                dur = avg_phoneme_s * 0.72
+            elif ph in ("AA", "IY", "UW", "OW", "AY", "AW", "EY", "OE", "UE", "ON_NASAL"):
+                dur = avg_phoneme_s * 1.25
+            else:
+                dur = avg_phoneme_s * 0.95
+            stress = 0.85 if ph in ("AA", "IY", "UW", "OW", "AY", "OE", "UE", "ON_NASAL") else 0.50
+            events_ml.append(PhonemeEvent(ph, t, t + dur, stress=stress))
+            t += dur
+        events_ml.append(PhonemeEvent("SIL", t, t + 0.20, stress=0.0))
+        return events_ml
+
     tokens = re.findall(r"[A-Za-z']+|[.,!?;]", text)
     events: List[PhonemeEvent] = [PhonemeEvent("SIL", start_s, start_s + 0.06, stress=0.0)]
     t = start_s + 0.06

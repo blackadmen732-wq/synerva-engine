@@ -1,0 +1,21 @@
+{
+  "source_video": "renders/synerva_photo_demo.mp4",
+  "target_audio": "synthesized_es_speech.wav",
+  "output_video": "renders/synerva_dubbing_demo.mp4",
+  "target_language": "es",
+  "frames_processed": 204,
+  "fps": 24.0,
+  "duration_s": 8.5,
+  "av_sync_error_ms": 11.27,
+  "mean_seam_delta_rgb": 1.168,
+  "max_seam_delta_rgb": 1.666,
+  "temporal_flicker_score": 1.097,
+  "bilabial_events_checked": 5,
+  "bilabial_closure_accuracy_pct": 100.0,
+  "max_lip_penetration_mm": 0.0,
+  "source_upper_face_preserved": true,
+  "pyramid_levels": 5,
+  "audio_muxed": true,
+  "processing_time_s": 52.122,
+  "mean_ms_per_frame": 255.5
+}

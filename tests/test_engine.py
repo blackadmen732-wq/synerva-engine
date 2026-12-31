@@ -671,6 +671,156 @@ def test_blender_30s_demo_choreography_all_6_acts():
     assert sample_30s_cinematic_demo_cue(28.5).xray_cut_x < 1.0
 
 
+def test_real_wav_acoustic_analyzer_and_multilingual_dubbing_aligner(tmp_path):
+    from mercelo_face import (
+        AcousticDubbingAligner,
+        MultilingualIPAPhonemizer,
+        save_wav_mono,
+        text_to_phoneme_timeline,
+    )
+
+    # Synthesize a deterministic 16 kHz voiced+plosive+sibilant test WAV (2.0s)
+    sr = 16000
+    t = np.linspace(0.0, 2.0, int(sr * 2.0), endpoint=False, dtype=np.float32)
+    wav = np.zeros_like(t)
+    m1 = (t >= 0.25) & (t <= 0.95)
+    wav[m1] = 0.35 * np.sin(2 * np.pi * 200 * t[m1]) + 0.28 * np.sin(2 * np.pi * 600 * t[m1]) + 0.14 * np.sin(2 * np.pi * 1400 * t[m1])
+    m2 = (t >= 1.20) & (t <= 1.80)
+    rng = np.random.default_rng(42)
+    wav[m2] = 0.30 * np.sin(2 * np.pi * 220 * t[m2]) + 0.25 * np.sin(2 * np.pi * 700 * t[m2]) + 0.08 * rng.standard_normal(int(np.sum(m2))).astype(np.float32)
+
+    wav_path = tmp_path / "synthetic_speech.wav"
+    save_wav_mono(str(wav_path), wav, sample_rate=sr)
+
+    track_en = AcousticDubbingAligner.align_wav(str(wav_path), transcript="Hello beautiful world!", language="en", fps=60)
+    track_es = AcousticDubbingAligner.align_wav(str(wav_path), transcript="Hola mundo increíble.", language="es", fps=60)
+    track_pure = AcousticDubbingAligner.align_wav(str(wav_path), transcript=None, language="en", fps=60)
+
+    assert len(track_en.speech_islands) >= 2
+    assert len(track_en.phoneme_events) >= 10
+    assert track_en.mean_alignment_error_ms <= 25.0
+    assert len(track_es.phoneme_events) >= 10
+    assert len(track_pure.phoneme_events) >= 6
+
+    fr_phs = MultilingualIPAPhonemizer.text_to_phonemes("Bonjour, c'est magnifique!", language="fr")
+    assert len(fr_phs) >= 8
+    es_timeline = text_to_phoneme_timeline("Buenos días amigos", language="es", use_ipa_g2p=True)
+    assert len(es_timeline) >= 8
+
+
+def test_2d_single_photo_anatomical_portrait_engine_and_neural_export():
+    from pathlib import Path
+    from mercelo_face import SynervaPhotoPortraitEngine
+
+    portrait_path = Path(__file__).resolve().parents[1] / "assets" / "portraits" / "mila_studio_portrait.jpg"
+    assert portrait_path.exists(), "Reference studio portrait missing"
+
+    portrait = SynervaPhotoPortraitEngine.from_file(str(portrait_path), work_size=512)
+    assert portrait.rig.landmarks_px.shape == (478, 2)
+    assert portrait.rig.interpupillary_px > 50.0
+
+    eng = MerceloNFDEngine(sample_rate_hz=30)
+    frames = eng.simulate_utterance(
+        "Awesome! Wait, oh that's beautiful!",
+        intent=ConversationalIntent(state=CognitiveState.WARM, valence=0.6, is_speaking=True),
+        fps=30,
+    )
+    peak_open = max(frames, key=lambda f: f.jaw.open_deg)
+    img_open, tel_open = portrait.render_frame(peak_open)
+
+    assert img_open.shape == portrait.src_bgr.shape
+    assert tel_open["mouth_open_px"] > 8.0
+    assert tel_open["lip_penetration_mm"] == 0.0
+    mean_diff = float(np.mean(np.abs(img_open.astype(np.float32) - portrait.src_bgr.astype(np.float32))))
+    assert 0.25 < mean_diff < 35.0
+
+    latent = portrait.export_neural_driving_frame(peak_open)
+    assert latent["schema"] == "synerva_neural_portrait_driver_v1"
+    assert len(latent["liveportrait_21kp_deltas_ipd"]) == 21
+    assert len(latent["arkit_52"]) == 52
+    assert latent["lip_penetration_mm"] == 0.0
+
+
+def test_seamless_multiband_video_dubbing_and_seam_qa_audit(tmp_path):
+    from pathlib import Path
+    import cv2
+    from mercelo_face import (
+        SynervaPhotoPortraitEngine,
+        SynervaVideoDubbingEngine,
+        build_organic_lower_face_blend_mask,
+        laplacian_pyramid_blend,
+        save_wav_mono,
+    )
+
+    portrait_path = Path(__file__).resolve().parents[1] / "assets" / "portraits" / "mila_studio_portrait.jpg"
+    portrait = SynervaPhotoPortraitEngine.from_file(str(portrait_path), work_size=384)
+
+    soft_mask, _ = build_organic_lower_face_blend_mask(portrait.rig)
+    assert soft_mask.shape == (portrait.h, portrait.w)
+    assert float(soft_mask.max()) > 0.90 and float(soft_mask.min()) < 0.02
+    blended_id = laplacian_pyramid_blend(portrait.src_bgr, portrait.src_bgr, soft_mask, levels=5)
+    assert float(np.mean(np.abs(blended_id.astype(np.float32) - portrait.src_bgr.astype(np.float32)))) < 0.5
+
+    src_mp4 = tmp_path / "src_clip.mp4"
+    writer = cv2.VideoWriter(str(src_mp4), cv2.VideoWriter_fourcc(*"mp4v"), 24.0, (portrait.w, portrait.h))
+    for _ in range(12):
+        writer.write(portrait.src_bgr)
+    writer.release()
+
+    sr = 16000
+    t = np.linspace(0.0, 0.5, int(sr * 0.5), endpoint=False, dtype=np.float32)
+    wav = np.zeros_like(t)
+    m = (t >= 0.08) & (t <= 0.42)
+    wav[m] = 0.40 * np.sin(2 * np.pi * 210 * t[m]) + 0.25 * np.sin(2 * np.pi * 650 * t[m])
+    wav_path = tmp_path / "es_clip.wav"
+    save_wav_mono(str(wav_path), wav, sample_rate=sr)
+
+    out_mp4 = tmp_path / "dubbed_clip.mp4"
+    dubber = SynervaVideoDubbingEngine(pyramid_levels=5)
+    report = dubber.dub_video(
+        source_video_path=str(src_mp4),
+        target_wav_path=str(wav_path),
+        output_video_path=str(out_mp4),
+        transcript="Hola mamá",
+        language="es",
+        clean_reference_image_path=str(portrait_path),
+    )
+    assert out_mp4.exists() and out_mp4.stat().st_size > 5_000
+    assert report.frames_processed == 12
+    assert report.max_lip_penetration_mm == 0.0
+    assert report.mean_seam_delta_rgb < 8.0
+    assert report.source_upper_face_preserved is True
+    assert report.pyramid_levels == 5
+
+
+def test_fast_vectorized_inverse_biomechanics_video_sequence_tracking():
+    import time
+    from mercelo_face import InverseBiomechanicsSolver
+
+    solver = InverseBiomechanicsSolver()
+    seq = []
+    for k in range(10):
+        s = k / 9.0
+        seq.append({
+            "mouthSmileLeft": 0.65 * s,
+            "mouthSmileRight": 0.60 * s,
+            "jawOpen": 0.35 * np.sin(s * np.pi),
+            "eyeBlinkLeft": 0.80 if k == 5 else 0.0,
+            "eyeBlinkRight": 0.80 if k == 5 else 0.0,
+        })
+
+    t0 = time.perf_counter()
+    results = solver.solve_sequence_from_arkit_stream(seq, max_iters_per_frame=10, mask_observed_only=True)
+    elapsed_s = time.perf_counter() - t0
+
+    assert len(results) == 10
+    assert all(r.observation_rmse < 0.04 for r in results)
+    assert results[-1].estimated_muscles["zygomaticus_major_L"] > 0.35
+    assert results[5].estimated_muscles["orbicularis_oculi_palpebral_L"] > 0.40
+    assert elapsed_s < 4.0
+
+
+
 
 
 
